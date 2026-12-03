@@ -4,7 +4,7 @@
   "api": {
     "enabled": true,
     "port": 54321,
-    "schemas": ["public"],
+    "schemas": ["api"],
     "extra_search_path": ["public", "extensions"]
   },
   "db": {
@@ -34,6 +34,12 @@
     "enable_anonymous_sign_ins": false,
     "enable_refresh_token_rotation": true,
     "minimum_password_length": 8,
+    "mfa": {
+      "totp": {
+        "enroll_enabled": true,
+        "verify_enabled": true
+      }
+    },
     "email": {
       "enabled": true,
       "enable_confirmations": true,

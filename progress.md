@@ -8,7 +8,7 @@ Updated 2026-12-03.
 |---|---|
 | 0 — Planning and architecture | Complete. Documentation and read-only checks recorded below. |
 | 1 — Project initialization | Complete. Android baseline and isolated Supabase runtime verified. |
-| 2 — Database and RLS | Not started |
+| 2 — Database and RLS | Complete. Fresh migrations, database invariants and 14 direct API test groups passed. |
 | 3 — Authentication | Not started |
 | 4 — Categories and translations | Not started |
 | 5 — Dashboard and deadlines | Not started |
@@ -20,6 +20,21 @@ Updated 2026-12-03.
 | 11 — Deployment/APK | Not started |
 
 Phase 0 produced the planning documents. Phase 1 adds the launch shell and local tooling. Feature tests and the application security audit are later-phase work.
+
+## Phase 2 work log
+
+- Added three versioned migrations for private tables, ownership constraints, live managed-session authorization, read-only API views and transactional deadline, catalog and rule mutations. The Data API exposes `api`. The local Auth config enables TOTP enrollment and verification so the admin policy is tested with a real AAL2 token.
+- Made date saves use the server's Casablanca date after locking, keep independent write and date revisions, and archive the previous date pair on renewal. A changed end date cancels unsubmitted work for that revision and keeps history and already accepted work.
+- Added disposable SQL and direct API fixtures in `supabase/tests/` and updated the setup and security notes.
+
+| Check | Actual result |
+|---|---|
+| `supabase migration up --stack phase2-verification` and `supabase migration list --stack phase2-verification` | Applied migration versions 20261203120159, 20261203120207 and 20261203120212 to pristine PostgreSQL 17.12 using the pinned CLI 3.4.0. The migration list matched after restart. |
+| `supabase db query --stack phase2-verification --file inputs/phase2_invariants.sql` | Passed. Six fixed Casablanca cases cover seasonal and 2026 rule transitions. The SQL also checked RLS and grants, protected the default global rule and verified two query plans with 4,800 synthetic deadlines. Planning rows were rolled back. |
+| `node phase2_api.mjs` in the disposable stack project | All 14 groups passed with real Auth sessions, including TOTP elevation, logout, tenant and admin isolation, catalog moves and archive/restore, rule precedence, concurrent renewal and rollback of reminder cancellation if history write fails. |
+| `supabase db advisors --stack phase2-verification --type security --level warn --fail-on warn` and the equivalent performance run | Both reported no issues. Local config validation and Node syntax check passed. |
+
+Verification used the isolated native Linux runtime with zero published host ports. Hosted deployment, managed invitation and account lifecycle flows, and dispatch integration require their later phases. The owner should name and authorize a hosted development project before hosted verification.
 
 ## Phase 1 work log
 
@@ -78,7 +93,7 @@ For a Windows development stack directly accessible from the host, configure Doc
 - **Before hosted Auth and push tests.** Identify the intended development Supabase and Firebase projects, choose the SMTP sender, designate the first admin, provide protected setup access and arrange a real Android device. Confirm the one-shot/overdue policy before Phase 7 if adjustments are needed. Verify project timezone and device behavior directly.
 - **Before real personal data or release.** Confirm regions, retention, privacy and applicable Moroccan filing/transfer steps. Confirm acceptable hosting uptime and current Android verification requirements. Keep ownership and recovery of the release signing identity and explicitly approve any production deployment or spending. See [deployment.md](deployment.md).
 
-Phase 2, database schema and RLS, is the next incomplete phase.
+Phase 3, authentication, is the next incomplete phase.
 
 ## Workflow registration
 

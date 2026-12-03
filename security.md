@@ -25,4 +25,6 @@ Use a confirmed, audited deletion workflow with current identity checks. Mark th
 
 ## Release evidence
 
-All security checks are pending implementation. Prove isolation using real least-privileged sessions, including direct API, private channels, account switching and server-side mutation paths. Verify session revocation, old revisions, secret exclusion, role changes, rollback and deletion. Run Supabase security advisors and record findings and fixes. See [tests.md](tests.md).
+Phase 2 verifies the database and direct API boundary in a disposable stack. App access is scoped by the live profile, protected role and managed session. Admin data and mutations also require AAL2. Default privileges and read-only views restrict the exposed surface. See [progress.md](progress.md) and [tests.md](tests.md) for the verifications performed.
+
+Release acceptance also covers private channels, account switching, role and account lifecycle changes, secret exclusion and dispatch behavior. Run the applicable checks and Supabase security advisors against the authorized hosted development environment before release.

@@ -59,6 +59,17 @@ Phase 1 launch smoke tests are under `app/test/`. The feature and release cases 
 | REL-02 | End-to-end with deployed dev/test backend | Auth, admin, deadlines, calendar, language, notification verified |
 | REL-03 | Upgrade using same signing identity | Data/session handled safely, migration compatible |
 
+## Phase 2 database checks
+
+Use the [isolated backend setup](README.md#isolated-backend-checks). Copy the migrations and tests along with the configuration. Use a fresh disposable stack named `phase2-verification` with the pinned Supabase CLI and native Linux runtime. After applying the migrations, run these commands from the copied project inside the container.
+
+```bash
+npx --no-install supabase db query --stack phase2-verification --file supabase/tests/phase2_invariants.sql
+node supabase/tests/phase2_api.mjs
+```
+
+The SQL checks cover permissions, fixed Casablanca dates and index use with temporary data. The API checks create synthetic Auth users and live sessions, including TOTP verification, inside the local stack. Keep credentials private and remove the disposable container after testing.
+
 ## Mandatory integration fixture (fake clock)
 A and B have same end date 2029-12-12 and separate records. A Arabic, B French. Rule X=3, 10:00 Morocco time, daily, no overdue. At Dec 9 10:00 each gets correct language and 3-day text. On Dec 10 before 10:00 A saves 2037-12-12. Assert start 2029-12-10, new revision, old history, calendar event moved, old pending jobs invalidated. B unchanged. Dec 10 B gets French 2-day alert only; A none. B selects English after send. Dec 11 and 12 B gets English tomorrow/today; A none. Dec 13 neither eligible by default. Advance to Dec 9 2037 and confirm A new window begins if unchanged. Also run variants with save failure, after-10:00 renewal, overlapping worker, timezone transition and admin changing dates. See notifications.md.
 

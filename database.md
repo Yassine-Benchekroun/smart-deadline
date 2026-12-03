@@ -1,6 +1,6 @@
 # Relational design and permissions
 
-Phase 0 logical schema for standard PostgreSQL on Supabase. Use stable UUIDs, `date` for business dates and `timestamptz` for events. Implement through reviewed versioned migrations in Phase 2.
+The Phase 2 migrations implement the application schema in `app_private` and expose a dedicated `api` schema with row-level security and named mutations. Use stable UUIDs, `date` for business dates and `timestamptz` for events.
 
 | Entity | Keys and invariants |
 |---|---|
@@ -64,3 +64,11 @@ erDiagram
 | Audit | No access | Read safe audit entries | Append trusted events |
 
 Use explicit grants and RLS with no anonymous application data access. Expose a dedicated API schema with safe projections and narrowly named mutation wrappers. Internal tables and privileged helpers live in unexposed schemas. Prefer invoker views with RLS-protected underlying reads and the minimum column grants. Revoke default function execution from `PUBLIC`, grant only intended roles, and require explicit actor and ownership validation in privileged implementations. The worker has a separate restricted Postgres role with access only to required operations. See [security.md](security.md). [Supabase API exposure](https://supabase.com/docs/guides/api/securing-your-api) · [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)
+
+## Phase 2 database interface
+
+- `api.set_deadline_end_date` accepts an ID, expected date revision and new end date. `api.update_deadline_details` accepts an independent write version. `api.set_language` updates the current profile. The SQL-only calendar test clock has no application execution grant.
+- Catalog mutations publish all names together, materialize eligible deadline slots, and allow previewing assignments and moves. A move maps each old instance to a distinct destination instance for the same owner and preserves each deadline ID. Permanent removal is limited to unused archived structure and untouched slots. Archive retains configured data and history.
+- `api.effective_deadline_rule` exposes the resolved settings for a deadline the caller may read. `api.notification_history` exposes logical reminders and `api.notification_attempts` exposes their protected delivery outcomes.
+- Catalog writes take the exclusive `smartdeadline.catalog` transaction advisory lock. Deadline writes take the shared lock before actor and deadline rows. Lifecycle and dispatch integrations that modify eligibility or hand off reminders should preserve the same order. The private `profile_changes` counter records a refresh signal in the mutation transaction for later Realtime integration.
+- The test fixtures run inside the disposable local stack. In a hosted development project, set **Exposed schemas** to `api` in the Data API settings after the migrations create it. Confirm managed Auth grants and runtime roles there before production use. [Supabase custom schemas](https://supabase.com/docs/guides/api/using-custom-schemas)
