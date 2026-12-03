@@ -1,0 +1,70 @@
+# Test plan and acceptance criteria
+
+Runtime status: all tests pending implementation. Phase 0 documentation and host checks are recorded in [progress.md](progress.md). Record the actual command, environment, result and evidence for each runtime check.
+
+| ID | Test | Expected |
+|---|---|---|
+| AUTH-01 | Login, close/reopen, valid refresh | Session restored without original password |
+| AUTH-02 | Logout, revoke/deactivate, expired token | Protected access denied; token/cache cleanup; no future reminders |
+| AUTH-03 | Recovery/password change and invalid credentials | Safe flow and rate limits; no secret leak |
+| AUTH-04 | Invite redemption, replay, partial account creation and recovery | Only invited accounts activate; failed operations reconcile, old codes are rejected |
+| AUTH-05 | MFA, downgrade, last-admin race, deactivation and partial deletion | Live rights and admin MFA enforced; last admin protected; deleting profile stays denied |
+| SEC-01 | A attempts direct API read/update B data | Denied, B unchanged |
+| SEC-02 | Regular user forges role/start/revision/rule/assignment/jobs | Denied, audit as appropriate |
+| SEC-03 | Unauthenticated read, malicious function/view access | Denied |
+| SEC-04 | Privileged secret scan of repo/APK/logs | No privileged secrets exposed |
+| SEC-05 | Cross-user topic subscription, forged refresh event, direct internal function execution and invalid worker secret | Denied across Supabase Data API, Realtime and worker endpoint |
+| CAT-01 | Admin creates main/type with three names, assigns A | A sees localized new record; unassigned B does not |
+| CAT-02 | Missing/blank translation | Publication rejected |
+| CAT-03 | Multiple houses/cars same type | Independent dates and history |
+| CAT-04 | Rename/move/order/archive | Dates/history preserved; archived reminders disabled |
+| CAT-05 | Assign all, then add a user; move type with missing, conflicting or valid destinations | Initial audience explicit; invalid moves roll back; valid move preserves IDs and ownership |
+| DATE-01 | First end-date save | Start equals server local date |
+| DATE-02 | Changed end-date save by user/admin | New automatic start, revision and old history |
+| DATE-03 | Unchanged end or notes/language edit, view/reopen | Start/revision unchanged |
+| DATE-04 | End earlier than current start / invalid date | Rejected; no change |
+| DATE-05 | Same-day expiry, leap year, year boundary, Morocco time transition | Correct date-only math and eligibility |
+| DATE-06 | Failed save and concurrent saves with stale revision | Atomic rollback or conflict; old valid reminders preserved |
+| DATE-07 | Lost save acknowledgment, lock crosses Casablanca midnight, invalid date sentinel | Replay is unchanged; new acceptance uses authoritative day; infinity is rejected |
+| UI-01 | Dashboard counts and statuses | Correct labels/colors; accessible; no-date state |
+| UI-02 | Renew button then cancel | No dates/reminders changed |
+| CAL-01 | Daily/weekly/month/year views and navigation | Correct event cells; Today and filters work |
+| CAL-02 | Multiple events on one date, renewal | Overflow works; old active event removed and new added |
+| LANG-01 | English/French/Arabic UI, locale persisted | Immediate change; correct RTL; restored on another device |
+| LANG-02 | Same deadline for users with different locale | Correct individualized notification text |
+| LANG-03 | Locale or published translation changes before next send | Latest language/names; timing unchanged |
+| LANG-04 | Arabic pluralization and long/mixed text | Correct grammar and layout |
+| LANG-05 | Missing published name, then repair it while still eligible | First push suppressed and diagnosed; same-day catch-up uses translated data |
+| NOT-01 | X=3, D=2029-12-12, time 10:00 | Only Dec 9–12 at configured eligibility, days 3/2/1/0 |
+| NOT-02 | Different rules, precedence, overdue off/on | Applicable rules honored; defined bounds |
+| NOT-03 | Concurrent scheduler ticks and repeated calls | One logical reminder/day, controlled per-device sends |
+| NOT-04 | Renewal before send, stale queued revision | No new old-revision reminder after committed renewal |
+| NOT-05 | Renewal after provider submission | No future old reminders; in-flight limitation recorded |
+| NOT-06 | Admin changes rules/time/archives | Latest eligibility, no duplicates; independent of app open |
+| NOT-07 | Provider failures, invalid tokens, ambiguous response | Safe retry/status and token cleanup; no false delivery |
+| NOT-08 | Two devices, logout/account switch | Correct fan-out; no alerts to wrong account |
+| NOT-09 | Native push on real Android with app background/closed, restart | Test actual behavior and permissions; document restrictions |
+| NOT-10 | Permission denied/offline/missed time | Warning and defined catch-up; no guarantees falsely claimed |
+| NOT-11 | X=0, daily off, late rule edit, overdue cap, history cleanup | Same-day catches up once; one-shot dedup survives later days, rule changes, history cleanup and multiple eligible devices |
+| NOT-12 | Worker pauses before gate, renewal commits; reverse ordering; crash at HTTP boundary | No stale handoff after renewal wins; bounded lock/cancellation if handoff wins; ambiguity is preserved and never automatically retried |
+| NOT-13 | Token rotation concurrent with provider rejection, offline logout, account switch | Old response cannot disable new generation; scoped queued revocation cannot affect the new account; residual offline risk recorded |
+| NOT-14 | Casablanca known transitions, test clock gap/overlap and worker restart | Verified local/hosted timezone behavior; stable local keys; daily cutoff and TTL honored |
+| NOT-15 | Representative load and worker outage | Fair bounded batches and retries, stable claim fencing, observable failures and acceptable contention |
+| SYNC-01 | Admin edits categories/translations/deadlines online | Affected authorized clients update automatically |
+| SYNC-02 | Client closed/offline during edit | Latest server reminders; refetch on resume/reconnect |
+| SYNC-03 | Assignment revoked/archived, unrelated user | Data disappears for affected user; other user unaffected |
+| SYNC-04 | Multi-device changes and conflicts | Consistent state or explicit conflict/stale UI |
+| SYNC-05 | Realtime reconnect, delayed refresh hint and cached channel authorization after revocation | Refetch current access automatically; no data in hints; stale private state cleared once discovered |
+| REL-01 | Fresh migrations and reproducible release build | Real signed APK installs and launches |
+| REL-02 | End-to-end with deployed dev/test backend | Auth, admin, deadlines, calendar, language, notification verified |
+| REL-03 | Upgrade using same signing identity | Data/session handled safely, migration compatible |
+
+## Mandatory integration fixture (fake clock)
+A and B have same end date 2029-12-12 and separate records. A Arabic, B French. Rule X=3, 10:00 Morocco time, daily, no overdue. At Dec 9 10:00 each gets correct language and 3-day text. On Dec 10 before 10:00 A saves 2037-12-12. Assert start 2029-12-10, new revision, old history, calendar event moved, old pending jobs invalidated. B unchanged. Dec 10 B gets French 2-day alert only; A none. B selects English after send. Dec 11 and 12 B gets English tomorrow/today; A none. Dec 13 neither eligible by default. Advance to Dec 9 2037 and confirm A new window begins if unchanged. Also run variants with save failure, after-10:00 renewal, overlapping worker, timezone transition and admin changing dates. See notifications.md.
+
+## Evidence template
+| Test ID | Date/environment | Command or manual procedure | Actual result | Pass/fail/blocked/not run | Evidence/notes |
+|---|---|---|---|---|---|
+| — | — | — | No implementation yet | Not run | Starter package |
+
+Use targeted tests per phase; full analysis/regression/security/device checks at release. Unit tests with mock provider prove logic, not real phone delivery. Physical-device tests and real service deployment must be recorded separately.

@@ -1,0 +1,27 @@
+# Private config and credentials
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.jks
+*.keystore
+**/key.properties
+**/*service-account*.json
+**/*firebase-adminsdk*.json
+**/*private-key*.pem
+*.p12
+*.pfx
+# Generated output and local tools
+.dart_tool/
+**/.dart_tool/
+build/
+**/build/
+**/.gradle/
+**/local.properties
+**/.flutter-plugins-dependencies
+**/supabase/.temp/
+.idea/
+.DS_Store
+*.log
