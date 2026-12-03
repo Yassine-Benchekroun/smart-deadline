@@ -1,0 +1,10 @@
+{
+  "name": "smart-deadline-tooling",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "supabase": "3.4.0"
+  }
+}

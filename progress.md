@@ -1,13 +1,13 @@
 # Project progress
 
-Updated 2026-12-02.
+Updated 2026-12-03.
 
 ## Current state
 
 | Phase | Status |
 |---|---|
 | 0 — Planning and architecture | Complete. Documentation and read-only checks recorded below. |
-| 1 — Project initialization | Not started |
+| 1 — Project initialization | Implementation complete, verification partial. Android baseline passed. Safe Supabase runtime verification is open. |
 | 2 — Database and RLS | Not started |
 | 3 — Authentication | Not started |
 | 4 — Categories and translations | Not started |
@@ -19,7 +19,33 @@ Updated 2026-12-02.
 | 10 — Testing/security | Not started |
 | 11 — Deployment/APK | Not started |
 
-The workspace contains the starter documents and configuration. Phase 0 created no source code, migrations, accounts, credentials, hosted resources, billing changes or APK. Runtime tests and security audit are pending implementation.
+Phase 0 produced the planning documents. Phase 1 adds the launch shell and local tooling. Feature tests and the application security audit are later-phase work.
+
+## Phase 1 work log
+
+- Initialized local Git on `main` and recorded Phase 0 in `c8fa7f9`. No remote is linked.
+- Created the Flutter Android/iOS scaffold in `app/`, the launch screen with system light/dark themes, and two widget smoke tests. The locally selected Android IDs are `ma.smartdeadline.app` and `ma.smartdeadline.app.dev` for debug/profile. Confirm the permanent namespace before registration and release signing.
+- Pinned Flutter 3.47.4/Dart 3.13.3, the Dart package lock and Gradle 9.3.1 with its published distribution checksum. Added read-only GitHub Actions checks, the pinned Supabase CLI and local project config, and updated the setup and test documents.
+- The initial APK build failed because the installed NDK was incomplete. Preserved the damaged directory and let Gradle install NDK 28.2.13676358, Android SDK Platform 36 and CMake 3.22.1 using existing SDK licenses.
+- The pinned Supabase CLI passed validation and a real local PostgreSQL 17.12 query. On this Docker Desktop host, the bridge's loopback setting still published service ports on all interfaces. Stopped the stack and verified its listeners were gone. A safe restart requires **Localhost only** port binding or another loopback-only Docker environment.
+- The owner wants an online Supabase backend and GitHub Pages. Docker was used for development verification only and its settings were left unchanged. The deployment plan records GitHub Pages for static project information and approved download links. A browser client requires a separate scope decision.
+
+### Phase 1 verification
+
+| Check | Actual result |
+|---|---|
+| `flutter pub get --offline --enforce-lockfile`, `flutter analyze --no-pub`, `flutter test --no-pub --reporter expanded` in a clean Git index export | Lockfile resolved, analyzer reported no issues and both widget smoke tests passed. The same analyzer and widget tests also passed in the workspace. |
+| `dart format --output=none --set-exit-if-changed app/lib app/test` | Passed with zero changes. |
+| `flutter build apk --debug --no-pub` | First run failed because the NDK directory lacked `source.properties`. After SDK recovery the build passed in both the workspace and a clean export. `aapt dump badging` confirmed `ma.smartdeadline.app.dev` version `0.1.0+1`, and `apksigner verify` passed for both APKs. ZIP entry checks found no runtime environment or private signing files. Workspace debug APK SHA-256 is `0B1103C38932C83CD0E7B44B6F5B4695B2D8AE282881F254A9F047B80F171B7D`. |
+| Android emulator via `adb -s emulator-5568` | The test emulator stayed offline. Stopped the instance started for this task. Native launch remains unverified. |
+| `npm ci --ignore-scripts`, `npm audit --audit-level=moderate`, `npx --no-install supabase config validate` | Clean npm install passed, audit reported zero vulnerabilities and Supabase CLI 3.4.0 reported valid configuration with zero warnings/errors. |
+| `npx --no-install supabase start --network-id smart-deadline-local-loopback` and a PostgreSQL version query | Real local PostgreSQL 17.12 queried successfully. Windows port inspection showed wildcard listeners despite the bridge option. Stopped the project with `supabase stop` and confirmed its listeners were gone. |
+| GitHub Actions YAML parse, Git diff and staged secret-marker/generated-path checks, contract SHA-256, Markdown links | Passed locally. The product contract matches Phase 0 byte-for-byte. Hosted CI is pending an owner GitHub repository. |
+
+### Remaining Phase 1 gates
+
+- The local database ran, but a secure Supabase runtime remains unverified on this host because the CLI published all interfaces. Docker settings were left unchanged. For a repeat local run, set Docker Desktop to **Localhost only** before starting the project and verify the listeners. For an online development check, identify the owner-controlled Supabase development project and authorize its use separately. Use test data and keep production isolated.
+- The Android emulator stayed offline, so actual device launch remains unverified. The Android builds and Flutter smoke tests passed. Android SDK Command-line Tools are still absent from the local SDK, and iOS compilation requires a macOS/Xcode environment.
 
 ## Phase 0 decisions and files
 
@@ -29,7 +55,7 @@ The workspace contains the starter documents and configuration. Phase 0 created 
 - [roadmap.md](roadmap.md) maps the 12 phases to the 33 requirement sections and records exit gates. [README.md](README.md) reflects the current state. This progress file completes the Phase 0 record.
 - [requirements.md](requirements.md) and [AGENTS.md](AGENTS.md) remain byte-for-byte unchanged.
 
-## Checks run
+## Phase 0 checks run
 
 | Command or inspection | Actual result |
 |---|---|
@@ -41,9 +67,9 @@ The workspace contains the starter documents and configuration. Phase 0 created 
 
 ## Open decisions and owner actions
 
-- **Phase 1.** Choose the permanent Android application ID namespace and owner GitHub repository. Resolve Android SDK discovery or installation and start the Docker engine when the local backend is needed. Authorize the next phase separately.
+- **Source ownership.** Provide the owner-controlled private GitHub repository URL and authorize remote setup when ready. Confirm the proposed permanent Android application ID before Firebase registration or release signing.
 - **Phase 5.** R10 lists optional notes/amount in quick renewal, while AGENTS limits regular-user configure/renew input to a new end date. Proposed interpretation shows optional details as context and keeps editing them in a separate details action. Confirm this before implementing the affected screen.
 - **Before hosted Auth and push tests.** Identify the intended development Supabase and Firebase projects, choose the SMTP sender, designate the first admin, provide protected setup access and arrange a real Android device. Confirm the one-shot/overdue policy before Phase 7 if adjustments are needed. Verify project timezone and device behavior directly.
 - **Before real personal data or release.** Confirm regions, retention, privacy and applicable Moroccan filing/transfer steps. Confirm acceptable hosting uptime and current Android verification requirements. Keep ownership and recovery of the release signing identity and explicitly approve any production deployment or spending. See [deployment.md](deployment.md).
 
-Recommended next step is Phase 1 after owner authorization, starting with local project initialization and a verified Android toolchain.
+Phase 1 remains the next incomplete phase until the secure development backend check is resolved. Then request Phase 2 for the database schema and RLS. No schema, production deployment or hosted service changes were made in Phase 1.

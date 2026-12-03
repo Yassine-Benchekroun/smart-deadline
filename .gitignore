@@ -14,6 +14,7 @@
 *.p12
 *.pfx
 # Generated output and local tools
+node_modules/
 .dart_tool/
 **/.dart_tool/
 build/

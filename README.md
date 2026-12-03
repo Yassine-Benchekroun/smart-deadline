@@ -4,7 +4,37 @@ Smart Deadline is an Android-first Flutter project for household, vehicle, perso
 
 ## Project status
 
-Phase 0 planning is complete. This folder contains the design and starter configuration. Flutter source, migrations, a hosted backend, runtime test results and an APK are future deliverables. Read [progress.md](progress.md) for decisions, evidence and host limitations.
+The repository contains the Flutter launch shell, the local Supabase configuration and a GitHub Actions workflow. Check [progress.md](progress.md) for Phase 1 results. Feature implementation and hosted deployment are later phases.
+
+The online backend will use hosted Supabase. GitHub Pages is a later option for a static project page or approved APK download links. See the [deployment plan](deployment.md).
+
+## Local development
+
+Use Flutter 3.47.4 with Dart 3.13.3 and the Android SDK Platform 36, Build-Tools 36.0.0, NDK 28.2.13676358 and CMake 3.22.1. Use a compatible JDK such as Android Studio's bundled JDK 25. From the project root in PowerShell:
+
+```powershell
+Set-Location app
+flutter pub get --enforce-lockfile
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze --no-pub
+flutter test --no-pub
+flutter build apk --debug --no-pub
+```
+
+Run `flutter run` from `app` with an Android emulator or authorized device. Android debug and profile use `ma.smartdeadline.app.dev`. The local release ID is `ma.smartdeadline.app`, pending owner confirmation before Firebase registration and release signing.
+
+For local Supabase, install Node 24 and start Docker Desktop. On Windows, set **Settings → Resources → Network → Port binding behavior → Localhost only** before starting Supabase. Docker Desktop can publish to all interfaces despite a bridge's loopback setting. From the project root, create the bridge once and then run the pinned CLI.
+
+```powershell
+npm ci --ignore-scripts
+$env:SUPABASE_TELEMETRY_DISABLED = '1'
+$env:SUPABASE_NO_UPDATE_NOTIFIER = '1'
+npx --no-install supabase config validate
+docker network create -o com.docker.network.bridge.host_binding_ipv4=127.0.0.1 smart-deadline-local-loopback
+npx --no-install supabase start --network-id smart-deadline-local-loopback
+```
+
+On Windows, verify the listeners with `Get-NetTCPConnection -State Listen -LocalPort 54321,54322,54323,54324`. Stop this project with `npx --no-install supabase stop` if any of its ports listen beyond loopback. Keep local credentials and the CLI startup output private. [Flutter Android setup](https://docs.flutter.dev/platform-integration/android/setup) · [Supabase local development](https://supabase.com/docs/guides/local-development) · [Docker Desktop port binding](https://docs.docker.com/desktop/features/networking/)
 
 ## Where to start
 

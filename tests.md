@@ -1,6 +1,6 @@
 # Test plan and acceptance criteria
 
-Runtime status: all tests pending implementation. Phase 0 documentation and host checks are recorded in [progress.md](progress.md). Record the actual command, environment, result and evidence for each runtime check.
+Phase 1 launch smoke tests are under `app/test/`. The feature and release cases below are pending implementation. See [progress.md](progress.md) for actual commands, results and environment.
 
 | ID | Test | Expected |
 |---|---|---|

@@ -1,0 +1,59 @@
+name: Phase checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  flutter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: app
+    env:
+      FLUTTER_REVISION: 9584c6713b324636289d067944a46fd6b49df14b
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Set up pinned Flutter
+        shell: bash
+        run: |
+          flutter_version="$(cat ../.flutter-version)"
+          flutter_dir="$RUNNER_TEMP/flutter"
+          git clone --depth 1 --branch "$flutter_version" https://github.com/flutter/flutter.git "$flutter_dir"
+          test "$(git -C "$flutter_dir" rev-parse HEAD)" = "$FLUTTER_REVISION"
+          printf '%s\n' "$flutter_dir/bin" >> "$GITHUB_PATH"
+      - name: Set up Android toolchain
+        shell: bash
+        run: |
+          printf 'JAVA_HOME=%s\n' "$JAVA_HOME_25_X64" >> "$GITHUB_ENV"
+          printf '%s\n' "$JAVA_HOME_25_X64/bin" >> "$GITHUB_PATH"
+          JAVA_HOME="$JAVA_HOME_25_X64" sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      - run: flutter build apk --debug --no-pub
+
+  local-backend-config:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SUPABASE_TELEMETRY_DISABLED: '1'
+      SUPABASE_NO_UPDATE_NOTIFIER: '1'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: '24.20.0'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install supabase config validate
