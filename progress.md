@@ -7,7 +7,7 @@ Updated 2026-12-03.
 | Phase | Status |
 |---|---|
 | 0 — Planning and architecture | Complete. Documentation and read-only checks recorded below. |
-| 1 — Project initialization | Implementation complete, verification partial. Android baseline passed. Safe Supabase runtime verification is open. |
+| 1 — Project initialization | Complete. Android baseline and isolated Supabase runtime verified. |
 | 2 — Database and RLS | Not started |
 | 3 — Authentication | Not started |
 | 4 — Categories and translations | Not started |
@@ -42,10 +42,16 @@ Phase 0 produced the planning documents. Phase 1 adds the launch shell and local
 | `npx --no-install supabase start --network-id smart-deadline-local-loopback` and a PostgreSQL version query | Real local PostgreSQL 17.12 queried successfully. Windows port inspection showed wildcard listeners despite the bridge option. Stopped the project with `supabase stop` and confirmed its listeners were gone. |
 | GitHub Actions YAML parse, Git diff and staged secret-marker/generated-path checks, contract SHA-256, Markdown links | Passed locally. The product contract matches Phase 0 byte-for-byte. Hosted CI is pending an owner GitHub repository. |
 
-### Remaining Phase 1 gates
+### Phase 1 runtime verification completed on 2026-12-03
 
-- The local database ran, but a secure Supabase runtime remains unverified on this host because the CLI published all interfaces. Docker settings were left unchanged. For a repeat local run, set Docker Desktop to **Localhost only** before starting the project and verify the listeners. For an online development check, identify the owner-controlled Supabase development project and authorize its use separately. Use test data and keep production isolated.
-- The Android emulator stayed offline, so actual device launch remains unverified. The Android builds and Flutter smoke tests passed. Android SDK Command-line Tools are still absent from the local SDK, and iOS compilation requires a macOS/Xcode environment.
+| Check | Actual result |
+|---|---|
+| Disposable non-serving Docker port probe on `smart-deadline-local-loopback` | Docker 29.10.1 still published IPv4 and IPv6 wildcard bindings and Windows reported a wildcard listener. The probe was stopped. Docker Desktop settings were left unchanged. |
+| `npm ci --ignore-scripts` and `npx --no-install supabase config validate` in `node:24.20.0-bookworm-slim` | Passed with Supabase CLI 3.4.0. The temporary container ran as `node` on a dedicated bridge using copies of the tracked npm manifests and Supabase configuration. Docker inspection verified zero published host ports, host mounts, or host networking. |
+| `SUPABASE_EXPERIMENTAL_STACK=1 npx --no-install supabase stack start --stack phase1-verification --runtime native --eager --preparation on-demand` | Real Supabase services started in the isolated Linux environment. `supabase db query --stack phase1-verification --read-only` completed successfully. Internal requests to `/auth/v1/health` and `/rest/v1/` returned successful responses over loopback. Startup and credential output stayed private. The disposable container and bridge were removed. |
+| Android launch retry on read-only, headless AVD | Hardware acceleration initialized, but ADB reported the test emulator offline through the 105-second boot check. The emulator was stopped. APK installation and native launch remain unverified for device acceptance. The existing APK still matched the recorded SHA-256. |
+
+For a Windows development stack directly accessible from the host, configure Docker Desktop's **Localhost only** binding and verify its listeners before use. Use the verified isolated runtime for container-internal development checks. Hosted verification requires a named owner-controlled development project and explicit authorization. Android SDK Command-line Tools are still absent from the local SDK, and iOS compilation requires macOS/Xcode.
 
 ## Phase 0 decisions and files
 
@@ -72,8 +78,8 @@ Phase 0 produced the planning documents. Phase 1 adds the launch shell and local
 - **Before hosted Auth and push tests.** Identify the intended development Supabase and Firebase projects, choose the SMTP sender, designate the first admin, provide protected setup access and arrange a real Android device. Confirm the one-shot/overdue policy before Phase 7 if adjustments are needed. Verify project timezone and device behavior directly.
 - **Before real personal data or release.** Confirm regions, retention, privacy and applicable Moroccan filing/transfer steps. Confirm acceptable hosting uptime and current Android verification requirements. Keep ownership and recovery of the release signing identity and explicitly approve any production deployment or spending. See [deployment.md](deployment.md).
 
-Phase 1 remains the next incomplete phase until the secure development backend check is resolved. Then request Phase 2 for the database schema and RLS. No schema, production deployment or hosted service changes were made in Phase 1.
+Phase 2, database schema and RLS, is the next incomplete phase.
 
 ## Workflow registration
 
-2026-12-03 — Registered the one-phase `/next` workflow in [AGENTS.md](AGENTS.md) and [new_commands.md](new_commands.md#next). The documentation diff and product contract checksum checks passed. Awaiting an explicit `/next` invocation.
+2026-12-03 — Registered the one-phase `/next` workflow in [AGENTS.md](AGENTS.md) and [new_commands.md](new_commands.md#next). The documentation diff and product contract checksum checks passed. The first invocation completed Phase 1 verification.

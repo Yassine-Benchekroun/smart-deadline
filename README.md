@@ -36,6 +36,10 @@ npx --no-install supabase start --network-id smart-deadline-local-loopback
 
 On Windows, verify the listeners with `Get-NetTCPConnection -State Listen -LocalPort 54321,54322,54323,54324`. Stop this project with `npx --no-install supabase stop` if any of its ports listen beyond loopback. Keep local credentials and the CLI startup output private. [Flutter Android setup](https://docs.flutter.dev/platform-integration/android/setup) · [Supabase local development](https://supabase.com/docs/guides/local-development) · [Docker Desktop port binding](https://docs.docker.com/desktop/features/networking/)
 
+### Isolated backend checks
+
+For container-internal checks, start a disposable `node:24.20.0-bookworm-slim` container as the `node` user on a dedicated bridge. Use zero published ports and no host mounts. Copy `package.json`, `package-lock.json`, and `supabase/config.jsonc` into a writable directory inside the container. Run `npm ci --ignore-scripts` and use the pinned CLI's native Linux runtime with `SUPABASE_EXPERIMENTAL_STACK=1`. Run queries and API checks inside the container and remove it and its bridge afterward. [Verified commands and results](progress.md#phase-1-runtime-verification-completed-on-2026-12-03) · [Supabase native runtime](https://supabase.com/docs/guides/local-development/docker-and-native-runtimes)
+
 ## Where to start
 
 - [Requirements](requirements.md) and [development instructions](AGENTS.md) define scope and working rules.
