@@ -9,6 +9,15 @@ Build Smart Deadline, a real Android-first Flutter application for Moroccan hous
 3. Inspect the existing working tree, recent commits and relevant implementation before changing it. Do not overwrite unrelated user changes.
 4. Implement only the explicitly requested phase or task. Stop at its exit criteria or a real blocker; do not automatically start the next phase.
 
+## `/next` workflow
+
+When the user sends `/next`, follow the [full development workflow](new_commands.md#next) for one phase.
+
+1. Read this file, `roadmap.md` and `progress.md`. Check the working tree, recent commits and recorded verification. Select the earliest incomplete phase, including a partially completed phase with an open exit gate. Verify the preceding phase's completion and identify dependencies before implementing. If every phase is complete, report that and stop.
+2. Work on the selected phase only. Read relevant requirements and supporting documents, reuse existing work, and preserve the product contract and security rules. Continue independent work within the phase when a dependency is blocked.
+3. Run the relevant compilation, functional, regression and security checks. Fix problems within scope. Record exact results and mark checks that could not run as unverified, with their reasons.
+4. Update `progress.md`, update affected documentation when needed, and record a Git checkpoint when Git is configured and available. Report the phase, status, features, changed files, tests, blockers, owner actions and recommended next phase. Stop after this phase, even if the next phase is ready.
+
 ## Non-negotiable product rules
 - Exactly two app roles: administrator and regular user. Server-side authorization and user data isolation are mandatory.
 - Categories, instances, assignments, three-language category names and notification rules are database-driven. No APK rebuild for ordinary administrator configuration changes.

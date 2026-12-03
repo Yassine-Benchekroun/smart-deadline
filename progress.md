@@ -73,3 +73,7 @@ Phase 0 produced the planning documents. Phase 1 adds the launch shell and local
 - **Before real personal data or release.** Confirm regions, retention, privacy and applicable Moroccan filing/transfer steps. Confirm acceptable hosting uptime and current Android verification requirements. Keep ownership and recovery of the release signing identity and explicitly approve any production deployment or spending. See [deployment.md](deployment.md).
 
 Phase 1 remains the next incomplete phase until the secure development backend check is resolved. Then request Phase 2 for the database schema and RLS. No schema, production deployment or hosted service changes were made in Phase 1.
+
+## Workflow registration
+
+2026-12-03 — Registered the one-phase `/next` workflow in [AGENTS.md](AGENTS.md) and [new_commands.md](new_commands.md#next). The documentation diff and product contract checksum checks passed. Awaiting an explicit `/next` invocation.
