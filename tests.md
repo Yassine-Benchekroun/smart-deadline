@@ -70,6 +70,24 @@ node supabase/tests/phase2_api.mjs
 
 The SQL checks cover permissions, fixed Casablanca dates and index use with temporary data. The API checks create synthetic Auth users and live sessions, including TOTP verification, inside the local stack. Keep credentials private and remove the disposable container after testing.
 
+## Phase 3 authentication checks
+
+Run the Flutter tests from `app/` and the account handler checks from the repository root.
+
+```bash
+node --experimental-strip-types --test supabase/tests/account_admin.test.mjs
+```
+
+For managed Auth integration, copy the repository's Supabase configuration, templates, migrations, functions and tests into an isolated local environment with no published ports. Use the pinned CLI and a disposable stack named `phase3-verification`. Apply the migrations and run the suite from the copied project.
+
+```bash
+node --experimental-strip-types supabase/tests/phase3_auth.mjs
+```
+
+The suite uses local email capture, real Auth sessions and the production handler with isolated services. To exercise the Supabase gateway locally, start `supabase functions serve account-admin --stack phase3-verification` and set `SMART_DEADLINE_TEST_EDGE=native` for the integration command. If the local gateway cannot serve Functions, put Deno 2 on `PATH` inside the disposable environment and use `SMART_DEADLINE_TEST_EDGE=deno` to run the production entry point on container port 8000. Keep that port unpublished. The default runs the same handler in Node. The retry test injects a provider failure in every mode so the database reconciliation can be verified deterministically.
+
+Run the Phase 2 regression against the same migrated stack with `SMART_DEADLINE_TEST_STACK=phase3-verification`. Recheck Flutter secure storage on a native device and SMTP delivery in the owner-authorized development project.
+
 ## Mandatory integration fixture (fake clock)
 A and B have same end date 2029-12-12 and separate records. A Arabic, B French. Rule X=3, 10:00 Morocco time, daily, no overdue. At Dec 9 10:00 each gets correct language and 3-day text. On Dec 10 before 10:00 A saves 2037-12-12. Assert start 2029-12-10, new revision, old history, calendar event moved, old pending jobs invalidated. B unchanged. Dec 10 B gets French 2-day alert only; A none. B selects English after send. Dec 11 and 12 B gets English tomorrow/today; A none. Dec 13 neither eligible by default. Advance to Dec 9 2037 and confirm A new window begins if unchanged. Also run variants with save failure, after-10:00 renewal, overlapping worker, timezone transition and admin changing dates. See notifications.md.
 

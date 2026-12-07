@@ -21,6 +21,20 @@ The Android app runs on the user's device and connects to an owner-controlled ho
 | Before real personal data | Confirm provider regions, retention and privacy notice, and assess the applicable Moroccan CNDP notification and international-transfer steps. Use synthetic data until cleared. Confirm sender/domain costs and backup/restore expectations. [CNDP notification procedures](https://www.cndp.ma/procedures-de-notification-process/) · [International transfers](https://www.cndp.ma/transfert-de-donnees-a-letranger/) |
 | Phase 11, release ownership | Approve the specific production target and any spend. Register the final Firebase Android ID and create or designate the release signing keystore. Keep protected backups of the key, alias and passwords, and provide approved signing access outside Git and chat. Check developer verification and APK installation requirements for the intended devices and countries. Sign and test with the same identity for upgrades. [Flutter Android signing](https://docs.flutter.dev/deployment/android) · [Android developer verification rollout](https://developer.android.com/blog/posts/android-developer-verification-2027) |
 
+## Phase 3 authentication setup
+
+1. Confirm the owner-controlled development project and authorization before applying the reviewed migrations. Expose `api` in the Data API settings. In Authentication, disable public and anonymous signup and enable email/password and TOTP.
+2. In **Authentication → Emails**, configure the owner-managed SMTP sender and copy the invite, recovery and reauthentication templates from `supabase/templates/`. These templates deliver single-use codes for the mobile app. Verify delivery to a test inbox you control. [Supabase SMTP](https://supabase.com/docs/guides/auth/auth-smtp) · [Email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
+3. Deploy the `account-admin` function to that authorized development project. The function forwards the caller's JWT to the guarded API before invoking any privileged Auth operation. Keep the service credential in the Edge runtime and provide Flutter only the HTTPS URL and publishable key. [Edge Function environment variables](https://supabase.com/docs/guides/functions/secrets)
+4. Invite the owner account from **Authentication → Users**. In the app, redeem the code, choose a password and complete regular account setup in the chosen language. Copy the account's managed Auth UUID. In the authorized project's SQL Editor, run the one-time owner bootstrap for that verified account.
+
+   ```sql
+   select app_private.bootstrap_first_admin('<verified-auth-user-uuid>'::uuid, 'en');
+   ```
+
+   Sign in again and enroll then verify a TOTP factor before using administrator screens. Preserve the owner's separate console recovery access. Never send passwords, email codes, MFA secrets, or service keys through chat. [Supabase TOTP](https://supabase.com/docs/guides/auth/auth-mfa/totp)
+5. Approved account deletion immediately blocks application access and disassociates devices. The authorized operation erases the account's app records before managed Auth identity removal and retains a redacted audit trail. Finish any interrupted provider operation from the administrator's pending actions. Confirm retention and deletion policy before introducing real personal data.
+
 ## Cost and operating constraints reviewed 2026-12-02
 
 - Supabase Free lists two active projects, an inactivity pause after a week, 500 MB database capacity, 5 GB egress and 500,000 Edge Function invocations in its comparison table. A per-minute tick makes up to 44,640 worker invocations in a 31-day month per always-running project. Account for all environments, history, Cron run logs, database capacity and Realtime traffic. Monitor quotas and retention. Treat Free as a pilot option and verify pause behavior on the intended project. If that behavior is incompatible with required uptime, record the available options and obtain owner approval before proceeding. [Supabase pricing](https://supabase.com/pricing) · [Edge runtime limits](https://supabase.com/docs/guides/functions/limits)

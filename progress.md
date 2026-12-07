@@ -1,6 +1,6 @@
 # Project progress
 
-Updated 2026-12-03.
+Updated 2026-12-07.
 
 ## Current state
 
@@ -9,7 +9,7 @@ Updated 2026-12-03.
 | 0 — Planning and architecture | Complete. Documentation and read-only checks recorded below. |
 | 1 — Project initialization | Complete. Android baseline and isolated Supabase runtime verified. |
 | 2 — Database and RLS | Complete. Fresh migrations, database invariants and 14 direct API test groups passed. |
-| 3 — Authentication | Not started |
+| 3 — Authentication | Complete. Managed Auth, session security and account lifecycle passed local integration. Hosted verification is pending owner setup. |
 | 4 — Categories and translations | Not started |
 | 5 — Dashboard and deadlines | Not started |
 | 6 — Calendar | Not started |
@@ -20,6 +20,27 @@ Updated 2026-12-03.
 | 11 — Deployment/APK | Not started |
 
 Phase 0 produced the planning documents. Phase 1 adds the launch shell and local tooling. Feature tests and the application security audit are later-phase work.
+
+## Phase 3 work log
+
+- Added Flutter sign-in, invite onboarding, recovery, secure session storage, administrator TOTP and account management. The database checks the live session, protected role and administrator MFA. Account operations retain retry state across provider failures.
+- Selected managed one-time email codes for the mobile invite and recovery flows. GoTrue can initialize a credential hash before an invitee chooses a password, so onboarding and protected data access require signed proof of password sign-in. Backend account actions disable access before removing the managed Auth identity.
+- Changed Flutter authentication and app entry points, dependency manifests, Android backup policy and iOS Keychain settings under `app/`. Added the Auth lifecycle migration, `account-admin` Edge Function, templates and integration fixtures under `supabase/`. Updated the environment template, verification workflow and setup, security and test notes.
+
+| Check | Actual result |
+|---|---|
+| `npx --no-install supabase config validate` and `node --check supabase/tests/phase3_auth.mjs` | Both passed. |
+| `node --experimental-strip-types --test supabase/tests/account_admin.test.mjs` | All five handler tests passed. |
+| Deno 2.9.6 `deno check --no-config supabase/functions/account-admin/index.ts` | The production Edge entry point and its handler passed type checking. |
+| `flutter --no-version-check pub get --offline --enforce-lockfile`, Dart format check, `flutter --no-version-check analyze --no-pub` and `flutter --no-version-check test --no-pub --reporter expanded` | Locked dependencies resolved, all ten Dart files passed the format check, analysis reported no issues and all eight Flutter tests passed. |
+| `flutter --no-version-check build apk --debug --no-pub` and Android SDK `apksigner verify --verbose` | Built `app/build/app/outputs/flutter-apk/app-debug.apk`. The APK signature verified using v2. SHA-256 `6647EAFC57B163C5EB16C42BC2B7BA94A09F21094376D67BE8A6A7FC0E2228A7`. |
+| `supabase migration up --stack phase3-verification` and `supabase migration list --stack phase3-verification` | All four versioned migrations applied to the fresh native Supabase runtime. Local and database migration histories matched. |
+| `node --experimental-strip-types supabase/tests/phase3_auth.mjs` in portable mode and with `SMART_DEADLINE_TEST_EDGE=deno` | All ten groups passed in each mode. The production Deno entry point ran over HTTP against local GoTrue, PostgREST and captured email. Verified password proof, invite and recovery code replay protection, admin MFA, session refresh and revocation, authorization, and lifecycle retries. |
+| `SMART_DEADLINE_TEST_STACK=phase3-verification node supabase/tests/phase2_api.mjs`, `supabase db query --stack phase3-verification --file supabase/tests/phase2_invariants.sql` and `supabase db advisors --stack phase3-verification --type all --level warn --fail-on warn` | All fourteen direct API regression groups and the SQL invariants passed. Security and performance advisors reported no issues. |
+
+The experimental Supabase CLI 3.4.0 native gateway returned HTTP 404 after `functions serve`. Eager stack startup timed out. Standalone Deno verified the function's HTTP entry point, and the Supabase gateway route remains unverified. The isolated containers and their dedicated networks were removed. Docker Desktop was returned to its manually paused state.
+
+Hosted Function routing, SMTP delivery and secure storage on a physical Android phone remain unverified. The owner needs to authorize a hosted development project, configure custom SMTP and the Auth templates, and bootstrap the first administrator with TOTP using [the setup guide](deployment.md#phase-3-authentication-setup). All 33 product requirement sections remain unchanged. The next incomplete phase is Phase 4 — Categories and translations.
 
 ## Phase 2 work log
 

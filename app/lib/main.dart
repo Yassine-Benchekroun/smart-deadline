@@ -1,5 +1,38 @@
 import 'package:flutter/widgets.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/smart_deadline_app.dart';
+import 'auth/auth_repository.dart';
+import 'auth/backend_config.dart';
+import 'auth/secure_session_store.dart';
 
-void main() => runApp(const SmartDeadlineApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final config = BackendConfig.fromEnvironment();
+  if (config == null) {
+    runApp(const SmartDeadlineApp());
+    return;
+  }
+
+  try {
+    final storage = SecureSessionStore(config.url);
+    final supabase = await Supabase.initialize(
+      url: config.url.origin,
+      publishableKey: config.publishableKey,
+      authOptions: FlutterAuthClientOptions(
+        localStorage: storage,
+        pkceAsyncStorage: storage,
+        authFlowType: AuthFlowType.pkce,
+        detectSessionInUri: false,
+      ),
+      debug: false,
+    );
+    runApp(
+      SmartDeadlineApp(
+        repository: SupabaseAuthRepository(supabase.client, storage),
+      ),
+    );
+  } catch (_) {
+    runApp(const SmartDeadlineApp(startupFailed: true));
+  }
+}

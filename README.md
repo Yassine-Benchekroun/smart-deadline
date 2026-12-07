@@ -23,6 +23,14 @@ flutter build apk --debug --no-pub
 
 Run `flutter run` from `app` with an Android emulator or authorized device. Android debug and profile use `ma.smartdeadline.app.dev`. The local release ID is `ma.smartdeadline.app`, pending owner confirmation before Firebase registration and release signing.
 
+For an authorized development project over HTTPS, pass its publishable client settings from `app/`.
+
+```powershell
+flutter run --dart-define=SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+```
+
+The [authentication setup](deployment.md#phase-3-authentication-setup) covers invitation and recovery templates, the first administrator, and SMTP.
+
 For local Supabase, install Node 24 and start Docker Desktop. On Windows, set **Settings → Resources → Network → Port binding behavior → Localhost only** before starting Supabase. Docker Desktop can publish to all interfaces despite a bridge's loopback setting. From the project root, create the bridge once and then run the pinned CLI.
 
 ```powershell

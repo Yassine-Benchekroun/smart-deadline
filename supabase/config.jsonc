@@ -43,14 +43,33 @@
     "email": {
       "enabled": true,
       "enable_confirmations": true,
-      "secure_password_change": true
+      "secure_password_change": true,
+      "template": {
+        "invite": {
+          "subject": "Your Smart Deadline invitation",
+          "content_path": "./supabase/templates/invite.html"
+        },
+        "recovery": {
+          "subject": "Reset your Smart Deadline password",
+          "content_path": "./supabase/templates/recovery.html"
+        },
+        "reauthentication": {
+          "subject": "Confirm your Smart Deadline password change",
+          "content_path": "./supabase/templates/reauthentication.html"
+        }
+      }
     }
   },
   "storage": {
     "enabled": false
   },
   "edge_runtime": {
-    "enabled": false
+    "enabled": true
+  },
+  "functions": {
+    "account-admin": {
+      "verify_jwt": false
+    }
   },
   "analytics": {
     "enabled": false

@@ -27,4 +27,6 @@ Use a confirmed, audited deletion workflow with current identity checks. Mark th
 
 Phase 2 verifies the database and direct API boundary in a disposable stack. App access is scoped by the live profile, protected role and managed session. Admin data and mutations also require AAL2. Default privileges and read-only views restrict the exposed surface. See [progress.md](progress.md) and [tests.md](tests.md) for the verifications performed.
 
+Phase 3 uses a live session cutoff for account lifecycle changes and checks the signed Auth token for proof of password sign-in before granting app data access. An email-code session can complete password setup. Deactivation and deletion deny app access before the managed Auth call. Reactivation requires a newly created session. The account administration handler presents the caller's token to the database, then uses a service-only claim to carry out the authorized provider action. Failed provider calls remain pending for an authorized retry. The owner bootstrap uses a verified, onboarded Auth UUID and closes after the first administrator.
+
 Release acceptance also covers private channels, account switching, role and account lifecycle changes, secret exclusion and dispatch behavior. Run the applicable checks and Supabase security advisors against the authorized hosted development environment before release.

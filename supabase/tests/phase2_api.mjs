@@ -1,87 +1,13 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { denied, localAuthFixture, one, success, uuid } from './local_auth_fixture.mjs';
 
-const stack = 'phase2-verification';
-const timeout = 15_000;
-const project = mkdtempSync(join(tmpdir(), 'smartdeadline-phase2-'));
+let fixture;
 let passed = 0;
-
-function cli(args, label) {
-  try {
-    return execFileSync('npx', ['--no-install', 'supabase', ...args], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: 60_000,
-    });
-  } catch (error) {
-    const code = String(error.stderr).match(/SQLSTATE\s+([0-9A-Z]{5})\b/)?.[1];
-    const constraint = String(error.stderr).match(/constraint "([a-z0-9_]+)"/i)?.[1];
-    const detail = [code, constraint].filter(Boolean).join(', ');
-    throw new Error(`Local CLI command failed: ${label}${detail ? ' (' + detail + ')' : ''}`);
-  }
-}
-
-function sql(statement, { readOnly = false } = {}) {
-  const file = join(project, 'fixture.sql');
-  writeFileSync(file, statement, { mode: 0o600 });
-  const args = ['db', 'query', '--stack', stack, '--file', file, '--output-format', 'json'];
-  if (readOnly) args.push('--read-only');
-  const result = cli(args, readOnly ? 'read-only test query' : 'fixture setup');
-  if (readOnly) return JSON.parse(result);
-}
 
 function pass(label) {
   passed += 1;
   console.log(`PASS ${passed}: ${label}`);
-}
-
-function uuid(value) {
-  assert.match(value, /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
-  return `'${value}'`;
-}
-
-function one(result, message) {
-  assert.ok(result.ok, `${message} returned HTTP ${result.status} (${result.data?.code ?? 'none'})`);
-  assert.equal(result.data.length, 1, `${message} should return exactly one row`);
-  return result.data[0];
-}
-
-function success(result, message) {
-  const code = result.data?.error_code ?? result.data?.code;
-  const label = /^[a-z0-9_]{1,64}$/i.test(String(code ?? '')) ? code : 'none';
-  assert.ok(result.ok, `${message} returned HTTP ${result.status} (${label})`);
-  return result.data;
-}
-
-function denied(result, code) {
-  assert.equal(result.ok, false, 'Protected operation unexpectedly succeeded');
-  if (code) assert.equal(result.data?.code, code);
-}
-
-function totp(secret) {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  const bytes = [];
-  let remaining = 0;
-  let bits = 0;
-  for (const character of secret.toUpperCase().replace(/=+$/, '')) {
-    const digit = alphabet.indexOf(character);
-    if (digit < 0) throw new Error('Unexpected MFA secret encoding');
-    remaining = (remaining << 5) | digit;
-    bits += 5;
-    if (bits >= 8) {
-      bits -= 8;
-      bytes.push((remaining >> bits) & 255);
-    }
-  }
-  const timeStep = Buffer.alloc(8);
-  timeStep.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
-  const digest = createHmac('sha1', Buffer.from(bytes)).update(timeStep).digest();
-  return String((digest.readUInt32BE(digest.at(-1) & 15) & 0x7fffffff) % 1_000_000)
-    .padStart(6, '0');
 }
 
 const id = Object.fromEntries([
@@ -91,67 +17,9 @@ const id = Object.fromEntries([
 ].map((name) => [name, uuid(randomUUID())]));
 
 try {
-  // Read credentials in memory from this named, disposable local stack only.
-  const config = JSON.parse(cli(
-    ['stack', 'status', '--stack', stack, '--env', '--output-format', 'json'],
-    'inspect disposable local stack',
-  ));
-  const origin = new URL(config.API_URL);
-  const database = new URL(config.DB_URL);
-  for (const address of [origin, database]) {
-    assert.equal(address.hostname, '127.0.0.1', 'Fixture requires the isolated loopback runtime');
-  }
-  const publishable = config.PUBLISHABLE_KEY ?? config.ANON_KEY;
-  const service = config.SERVICE_ROLE_KEY ?? config.SECRET_KEY;
-  assert.ok(publishable && service, 'Expected local Auth signing keys');
-
-  async function request(path, { token, key = publishable, method = 'GET', body, schema = 'api' } = {}) {
-    const headers = { apikey: key };
-    if (token) headers.authorization = `Bearer ${token}`;
-    if (path.startsWith('/rest/')) {
-      headers['accept-profile'] = schema;
-      headers['content-profile'] = schema;
-    }
-    if (body !== undefined) headers['content-type'] = 'application/json';
-    const response = await fetch(new URL(path, origin), {
-      method,
-      headers,
-      redirect: 'error',
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(timeout),
-    });
-    const text = await response.text();
-    let data = null;
-    if (text) {
-      try {
-        data = JSON.parse(text);
-      } catch {
-        // Error output can contain service internals. Report status only.
-      }
-    }
-    return { ok: response.ok, status: response.status, data };
-  }
-
-  const rpc = (token, name, body) => request(`/rest/v1/rpc/${name}`, { token, method: 'POST', body });
-  const rows = (token, name, query = '') => request(`/rest/v1/${name}?select=*${query}`, { token });
+  fixture = localAuthFixture(process.env.SMART_DEADLINE_TEST_STACK ?? 'phase2-verification');
+  const { request, rpc, rows, createUser, sql, elevate } = fixture;
   const filter = (column, value) => `&${column}=eq.${value.slice(1, -1)}`;
-
-  async function createUser(label, metadata = {}) {
-    const email = `${label}-${randomUUID()}@example.test`;
-    const password = `Sd-!${randomBytes(24).toString('base64url')}`;
-    const user = success(await request('/auth/v1/admin/users', {
-      key: service,
-      token: service,
-      method: 'POST',
-      body: { email, password, email_confirm: true, user_metadata: metadata },
-    }), `Create fixture user ${label}`);
-    const session = success(await request('/auth/v1/token?grant_type=password', {
-      method: 'POST',
-      body: { email, password },
-    }), `Sign in fixture user ${label}`);
-    assert.ok(session.access_token, 'Auth did not issue an access token');
-    return { id: uuid(user.id), token: session.access_token };
-  }
 
   const a = await createUser('phase2-a', { role: 'admin' });
   const b = await createUser('phase2-b');
@@ -163,9 +31,12 @@ try {
     insert into app_private.profiles(user_id, status, language, display_name) values
       (${a.id}, 'active', 'ar', 'Test user A'),
       (${b.id}, 'active', 'fr', 'Test user B'),
-      (${admin.id}, 'active', 'en', 'Test administrator');
+      (${admin.id}, 'active', 'en', 'Test administrator')
+      on conflict (user_id) do update
+      set status = excluded.status, language = excluded.language, display_name = excluded.display_name;
     insert into app_private.user_roles(user_id, role) values
-      (${a.id}, 'user'), (${b.id}, 'user'), (${admin.id}, 'admin');
+      (${a.id}, 'user'), (${b.id}, 'user'), (${admin.id}, 'admin')
+      on conflict (user_id) do update set role = excluded.role;
     insert into app_private.category_templates(id, status, icon, sort_order) values
       (${id.templateA}, 'published', 'test', 0), (${id.templateB}, 'published', 'test', 0);
     insert into app_private.template_translations(template_id, locale, name)
@@ -360,16 +231,7 @@ try {
   const unverifiedAdmin = await rows(admin.token, 'deadlines');
   if (unverifiedAdmin.ok) assert.deepEqual(unverifiedAdmin.data, []);
   else assert.ok([401, 403].includes(unverifiedAdmin.status));
-  const factor = success(await request('/auth/v1/factors', {
-    token: admin.token, method: 'POST', body: { factor_type: 'totp', friendly_name: 'Phase 2 test' },
-  }), 'Enroll local administrator MFA');
-  const factorPath = `/auth/v1/factors/${factor.id}`;
-  const challenge = success(await request(`${factorPath}/challenge`, {
-    token: admin.token, method: 'POST', body: {},
-  }), 'Challenge local administrator MFA');
-  const elevated = success(await request(`${factorPath}/verify`, {
-    token: admin.token, method: 'POST', body: { challenge_id: challenge.id, code: totp(factor.totp.secret) },
-  }), 'Verify local administrator MFA');
+  const elevated = await elevate(admin.token, 'Phase 2 test');
   const claims = JSON.parse(Buffer.from(elevated.access_token.split('.')[1], 'base64url').toString());
   assert.equal(claims.aal, 'aal2');
   one(await rows(elevated.access_token, 'deadlines', filter('id', id.deadlineA)), 'Read A as verified admin');
@@ -491,5 +353,5 @@ try {
   console.error(`Phase 2 direct API verification failed after ${passed} groups: ${error.message}`);
   process.exitCode = 1;
 } finally {
-  rmSync(project, { recursive: true, force: true });
+  fixture?.dispose();
 }

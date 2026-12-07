@@ -62,7 +62,8 @@ begin
         gen_random_uuid() as instance_id
       from generate_series(1, 200);
     insert into auth.users (id) select user_id from phase2_plan_owners;
-    insert into app_private.profiles (user_id) select user_id from phase2_plan_owners;
+    insert into app_private.profiles (user_id)
+      select user_id from phase2_plan_owners on conflict (user_id) do nothing;
     insert into app_private.category_assignments (id, user_id, template_id)
       select assignment_id, user_id, fixture_template from phase2_plan_owners;
     insert into app_private.category_instances (id, assignment_id, user_id, template_id)
