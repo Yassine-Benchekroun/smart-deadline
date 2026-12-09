@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_deadline/app/smart_deadline_app.dart';
@@ -40,7 +42,7 @@ void main() {
 
     expect(find.text('Verify administrator'), findsOneWidget);
     expect(find.text('Account administration'), findsNothing);
-    await tester.enterText(find.byType(TextFormField), '123456');
+    await tester.enterText(find.byType(TextFormField), '١٢٣٤٥٦');
     await tester.tap(find.text('Verify code'));
     await tester.pumpAndSettle();
 
@@ -126,6 +128,87 @@ void main() {
     expect(repository.savedPassword, isNull);
     expect(find.text('My account'), findsOneWidget);
   });
+
+  testWidgets('the signed-out locale follows the device and can be changed', (
+    tester,
+  ) async {
+    final platform = tester.binding.platformDispatcher;
+    platform.localesTestValue = const [Locale('fr', 'MA')];
+    addTearDown(platform.clearLocalesTestValue);
+    final repository = _FixtureRepository(const SessionRoute());
+    await tester.pumpWidget(SmartDeadlineApp(repository: repository));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Se connecter'), findsOneWidget);
+    await tester.tap(find.byTooltip('Langue'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العربية'));
+    await tester.pumpAndSettle();
+    final signIn = tester.element(find.text('تسجيل الدخول'));
+    expect(Directionality.of(signIn), TextDirection.rtl);
+    expect(repository.savedLanguage, isNull);
+  });
+
+  testWidgets('account locale previews, saves and restores from the server', (
+    tester,
+  ) async {
+    final repository = _FixtureRepository(
+      const SessionRoute(identity: _member),
+    );
+    final save = Completer<void>();
+    repository.languageSave = save.future;
+    await tester.pumpWidget(SmartDeadlineApp(repository: repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العربية').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final account = tester.element(find.text('حسابي'));
+    expect(Directionality.of(account), TextDirection.rtl);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(repository.savedLanguage, isNull);
+    save.complete();
+    await tester.pumpAndSettle();
+    expect(repository.savedLanguage, 'ar');
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+
+    await tester.pumpWidget(
+      SmartDeadlineApp(key: UniqueKey(), repository: repository),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('حسابي'), findsOneWidget);
+  });
+
+  testWidgets('a failed locale save returns to the saved account language', (
+    tester,
+  ) async {
+    final repository = _FixtureRepository(
+      const SessionRoute(identity: _member),
+    );
+    final save = Completer<void>();
+    repository.languageSave = save.future;
+    await tester.pumpWidget(SmartDeadlineApp(repository: repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Français').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Mon compte'), findsOneWidget);
+
+    save.completeError(StateError('fixture rejected the save'));
+    await tester.pumpAndSettle();
+    expect(find.text('My account'), findsOneWidget);
+    expect(
+      find.text('Could not save your language preference. Try again.'),
+      findsOneWidget,
+    );
+    expect(repository.savedLanguage, isNull);
+  });
 }
 
 const _adminNeedingMfa = AccountIdentity(
@@ -146,12 +229,22 @@ const _admin = AccountIdentity(
   needsPassword: false,
 );
 
+const _member = AccountIdentity(
+  userId: 'fixture-member',
+  role: AccountRole.user,
+  status: AccountStatus.active,
+  language: 'en',
+  needsMfa: false,
+  needsPassword: false,
+);
+
 class _FixtureRepository implements AuthRepository {
   _FixtureRepository(this._route);
 
   SessionRoute _route;
   String? savedLanguage;
   String? savedPassword;
+  Future<void>? languageSave;
 
   @override
   Stream<void> get sessionChanges => const Stream.empty();
@@ -209,6 +302,13 @@ class _FixtureRepository implements AuthRepository {
   @override
   Future<void> completeRecovery(String password) async {
     _route = const SessionRoute();
+  }
+
+  @override
+  Future<void> setLanguage(String language) async {
+    await languageSave;
+    _route = SessionRoute(identity: _route.identity!.withLanguage(language));
+    savedLanguage = language;
   }
 
   @override

@@ -51,7 +51,7 @@ async function mailCode(mailUrl, email, expectedSubject) {
 }
 
 try {
-  fixture = localAuthFixture('phase3-verification');
+  fixture = localAuthFixture(process.env.SMART_DEADLINE_TEST_STACK ?? 'phase3-verification');
   const { request, rpc, rows, createUser, signIn, elevate, sql, origin, publishableKey, serviceKey } = fixture;
   const edgeMode = process.env.SMART_DEADLINE_TEST_EDGE ?? 'portable';
   assert.ok(['native', 'deno', 'portable'].includes(edgeMode), 'Unknown local Edge test mode');

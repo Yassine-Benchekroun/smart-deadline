@@ -2,42 +2,76 @@ import 'package:flutter/material.dart';
 
 import '../auth/auth_gate.dart';
 import '../auth/auth_repository.dart';
+import '../l10n/app_localizations.dart';
+import '../l10n/l10n.dart';
 
-class SmartDeadlineApp extends StatelessWidget {
+class SmartDeadlineApp extends StatefulWidget {
   const SmartDeadlineApp({
     super.key,
     this.repository,
     this.startupFailed = false,
+    this.catalogBuilder,
   });
 
   final AuthRepository? repository;
   final bool startupFailed;
+  final CatalogBuilder? catalogBuilder;
+
+  @override
+  State<SmartDeadlineApp> createState() => _SmartDeadlineAppState();
+}
+
+class _SmartDeadlineAppState extends State<SmartDeadlineApp> {
+  Locale? _locale;
+
+  void _setLanguage(String? language) {
+    final locale = appLanguageNames.containsKey(language)
+        ? Locale(language!)
+        : null;
+    if (_locale != locale) setState(() => _locale = locale);
+  }
 
   @override
   Widget build(BuildContext context) {
     const seed = Color(0xff245a4b);
 
     return MaterialApp(
-      title: 'Smart Deadline',
+      onGenerateTitle: (context) => context.l10n.appTitle,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: _locale,
       theme: ThemeData(colorSchemeSeed: seed),
       darkTheme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.dark),
-      home: repository == null
-          ? _StartupScreen(startupFailed: startupFailed)
-          : AuthGate(repository: repository!),
+      home: widget.repository == null
+          ? _StartupScreen(
+              startupFailed: widget.startupFailed,
+              onLanguageChanged: _setLanguage,
+            )
+          : AuthGate(
+              repository: widget.repository!,
+              catalogBuilder: widget.catalogBuilder,
+              onLanguageChanged: _setLanguage,
+            ),
     );
   }
 }
 
 class _StartupScreen extends StatelessWidget {
-  const _StartupScreen({required this.startupFailed});
+  const _StartupScreen({
+    required this.startupFailed,
+    required this.onLanguageChanged,
+  });
 
   final bool startupFailed;
+  final ValueChanged<String> onLanguageChanged;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final text = context.l10n;
 
     return Scaffold(
+      appBar: AppBar(actions: [LanguageMenu(onSelected: onLanguageChanged)]),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -48,16 +82,14 @@ class _StartupScreen extends StatelessWidget {
                 Semantics(
                   header: true,
                   child: Text(
-                    'Smart Deadline',
+                    text.appTitle,
                     style: theme.textTheme.headlineMedium,
                     textAlign: TextAlign.center,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  startupFailed
-                      ? 'Authentication could not initialize. Restart the app after unlocking your device.'
-                      : 'Authentication requires a configured Supabase project.',
+                  startupFailed ? text.startupFailed : text.backendRequired,
                   textAlign: TextAlign.center,
                 ),
               ],

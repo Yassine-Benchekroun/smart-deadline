@@ -9,6 +9,8 @@ Exactly three initial locales are English `en`, French `fr` and Arabic `ar`. Bef
 - If a required published name is missing, record a safe configuration error and suppress the affected push. Re-evaluate on the same day after a fix if still eligible. Show a localized unavailable state for affected UI text. Other deadlines keep working.
 - Arabic RTL layout, direction-aware icons, font coverage, mixed Arabic/Latin dates, correct plural categories (zero/one/two/few/many/other as relevant), screen-reader labels. Verify actual phone UI.
 
+The Flutter app's common and account strings are in `app/lib/l10n/`. The regular catalog reads all three names in one authorized snapshot, so switching locale can redraw the same records immediately. It uses a localized unavailable label for an absent name. The administrator can edit the starter definitions, assign them to accounts and provide custom names for separate instances such as Car 1 and Car 2. The migration supplies templates and types. Assignments and instances are set up by the administrator for real accounts.
+
 ## Example editable seed translations
 | English | French | Arabic |
 |---|---|---|

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/app_localizations.dart';
+import '../l10n/l10n.dart';
+
 enum AuthFieldKind { email, password, code, text }
 
-String? passwordIssue(List<String> fields) {
-  if (fields.first.length < 8) return 'Use at least eight characters.';
-  if (fields.first != fields[1]) return 'The passwords do not match.';
+String? passwordIssue(List<String> fields, AppLocalizations text) {
+  if (fields.first.length < 8) return text.passwordLength;
+  if (fields.first != fields[1]) return text.passwordsMismatch;
   return null;
 }
 
@@ -58,7 +61,7 @@ class AuthForm extends StatefulWidget {
     required this.fields,
     required this.submitLabel,
     required this.onSubmit,
-    this.selectLanguage = false,
+    this.onLanguageChanged,
     this.secondaryLabel,
     this.onSecondary,
     this.intro,
@@ -68,7 +71,7 @@ class AuthForm extends StatefulWidget {
   final List<AuthField> fields;
   final String submitLabel;
   final Future<String?> Function(List<String>, String) onSubmit;
-  final bool selectLanguage;
+  final ValueChanged<String>? onLanguageChanged;
   final String? secondaryLabel;
   final Future<String?> Function()? onSecondary;
   final Widget? intro;
@@ -83,9 +86,25 @@ class _AuthFormState extends State<AuthForm> {
   late final _controllers = widget.fields
       .map((field) => TextEditingController(text: field.initial))
       .toList(growable: false);
-  var _language = 'en';
   var _busy = false;
+  var _hasValidated = false;
+  Locale? _locale;
   String? _message;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final language = Localizations.localeOf(context);
+    if (_locale != null && _locale != language) {
+      _message = null;
+      if (_hasValidated) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _form.currentState?.validate();
+        });
+      }
+    }
+    _locale = language;
+  }
 
   @override
   void dispose() {
@@ -109,9 +128,8 @@ class _AuthFormState extends State<AuthForm> {
       if (mounted) setState(() => _message = message);
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _message = 'Could not complete the request. Check the information and try again.',
-        );
+        final message = context.l10n.authRequestFailed;
+        setState(() => _message = message);
       }
     } finally {
       if (mounted) {
@@ -129,16 +147,19 @@ class _AuthFormState extends State<AuthForm> {
   }
 
   void _submit() {
+    _hasValidated = true;
     if (!_form.currentState!.validate()) return;
     final values = _controllers
         .map((controller) => controller.text)
         .toList(growable: false);
-    _run(() => widget.onSubmit(values, _language), clear: true);
+    final language = Localizations.localeOf(context).languageCode;
+    _run(() => widget.onSubmit(values, language), clear: true);
   }
 
   Widget _buildField(AuthField field, TextEditingController controller) {
     final password = field.kind == AuthFieldKind.password;
     final code = field.kind == AuthFieldKind.code;
+    final text = context.l10n;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: TextFormField(
@@ -149,6 +170,9 @@ class _AuthFormState extends State<AuthForm> {
           border: const OutlineInputBorder(),
         ),
         obscureText: password,
+        textDirection: field.kind == AuthFieldKind.text
+            ? null
+            : TextDirection.ltr,
         enableSuggestions: !password && !code,
         autocorrect: !password && !code,
         keyboardType: switch (field.kind) {
@@ -156,16 +180,18 @@ class _AuthFormState extends State<AuthForm> {
           AuthFieldKind.code => TextInputType.number,
           _ => TextInputType.text,
         },
-        inputFormatters: code ? [FilteringTextInputFormatter.digitsOnly] : null,
+        inputFormatters: code
+            ? [_localizedDigits, FilteringTextInputFormatter.digitsOnly]
+            : null,
         validator: (value) {
           final input = password ? (value ?? '') : (value ?? '').trim();
-          if (input.isEmpty) return field.required ? 'Required' : null;
+          if (input.isEmpty) return field.required ? text.fieldRequired : null;
           if (field.kind == AuthFieldKind.email &&
               !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(input)) {
-            return 'Enter a valid email address';
+            return text.emailInvalid;
           }
           if (code && (input.length < 6 || input.length > 10)) {
-            return 'Enter the verification code';
+            return text.verificationCodeInvalid;
           }
           return null;
         },
@@ -185,19 +211,8 @@ class _AuthFormState extends State<AuthForm> {
         ],
         for (var i = 0; i < widget.fields.length; i++)
           _buildField(widget.fields[i], _controllers[i]),
-        if (widget.selectLanguage)
-          DropdownButtonFormField<String>(
-            initialValue: _language,
-            decoration: const InputDecoration(labelText: 'Preferred language'),
-            items: const [
-              DropdownMenuItem(value: 'en', child: Text('English')),
-              DropdownMenuItem(value: 'fr', child: Text('Français')),
-              DropdownMenuItem(value: 'ar', child: Text('العربية')),
-            ],
-            onChanged: _busy
-                ? null
-                : (value) => setState(() => _language = value ?? 'en'),
-          ),
+        if (widget.onLanguageChanged case final onChanged?)
+          LanguagePicker(onChanged: _busy ? null : onChanged),
         const SizedBox(height: 12),
         FilledButton(
           onPressed: _busy ? null : _submit,
@@ -208,7 +223,8 @@ class _AuthFormState extends State<AuthForm> {
             onPressed: _busy ? null : () => _run(action),
             child: Text(widget.secondaryLabel!),
           ),
-        if (_busy) const LinearProgressIndicator(semanticsLabel: 'Working'),
+        if (_busy)
+          LinearProgressIndicator(semanticsLabel: context.l10n.working),
         if (_message case final message?)
           Semantics(
             liveRegion: true,
@@ -222,3 +238,11 @@ class _AuthFormState extends State<AuthForm> {
     ),
   );
 }
+
+final _localizedDigits = TextInputFormatter.withFunction((_, value) {
+  final ascii = value.text.replaceAllMapped(RegExp(r'[٠-٩۰-۹]'), (match) {
+    final digit = match[0]!.codeUnitAt(0);
+    return '${digit >= 0x06f0 ? digit - 0x06f0 : digit - 0x0660}';
+  });
+  return value.copyWith(text: ascii);
+});

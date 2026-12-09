@@ -36,6 +36,15 @@ class AccountIdentity {
   final String? language;
   final bool needsMfa;
   final bool needsPassword;
+
+  AccountIdentity withLanguage(String language) => AccountIdentity(
+    userId: userId,
+    role: role,
+    status: status,
+    language: language,
+    needsMfa: needsMfa,
+    needsPassword: needsPassword,
+  );
 }
 
 class SessionRoute {
@@ -108,6 +117,7 @@ abstract interface class AuthRepository {
   Future<void> sendRecoveryCode(String email);
   Future<void> verifyRecoveryCode(String email, String code);
   Future<void> completeOnboarding(String? password, String language);
+  Future<void> setLanguage(String language);
   Future<void> completeRecovery(String password);
   Future<void> sendPasswordChangeCode();
   Future<void> changePassword(String password, String code);
@@ -252,6 +262,13 @@ class SupabaseAuthRepository implements AuthRepository {
     await _auth.updateUser(UserAttributes(password: password));
     // A restored recovery session stays restricted until a fresh sign-in.
     await signOut();
+  }
+
+  @override
+  Future<void> setLanguage(String language) async {
+    await _client
+        .schema('api')
+        .rpc('set_language', params: {'p_language': language});
   }
 
   @override

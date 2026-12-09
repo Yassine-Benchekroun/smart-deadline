@@ -1,6 +1,6 @@
 # Project progress
 
-Updated 2026-12-07.
+Updated 2026-12-09.
 
 ## Current state
 
@@ -10,7 +10,7 @@ Updated 2026-12-07.
 | 1 — Project initialization | Complete. Android baseline and isolated Supabase runtime verified. |
 | 2 — Database and RLS | Complete. Fresh migrations, database invariants and 14 direct API test groups passed. |
 | 3 — Authentication | Complete. Managed Auth, session security and account lifecycle passed local integration. Hosted verification is pending owner setup. |
-| 4 — Categories and translations | Not started |
+| 4 — Categories and translations | Complete. Catalog and localization passed local database and Flutter verification. |
 | 5 — Dashboard and deadlines | Not started |
 | 6 — Calendar | Not started |
 | 7 — Notification engine | Not started |
@@ -20,6 +20,27 @@ Updated 2026-12-07.
 | 11 — Deployment/APK | Not started |
 
 Phase 0 produced the planning documents. Phase 1 adds the launch shell and local tooling. Feature tests and the application security audit are later-phase work.
+
+## Phase 4 work log
+
+- Added the catalog migration with a regular-user snapshot, four editable starter templates and twenty translated types. The starter migration leaves assignments and instance names to the administrator. There is one personal driving licence type. Slot provisioning fills missing slots on explicit assignments for deactivated owners and preserves existing dates and history.
+- Added `app/lib/catalog/` for the regular two-level catalog and administrator category, type, instance, assignment and translation workflows. The regular catalog refreshes on entry, foreground resume and pull-to-refresh. The Flutter app switches between English, French and Arabic from the account preference. Locale changes apply immediately while saving and restore the last saved language on failure. Auth and account screens now use the localized resources under `app/lib/l10n/`.
+- Added Flutter catalog tests and Supabase catalog fixtures. Updated the shared Auth fixture, the database and localization documentation, and the test runbook.
+
+| Check | Actual result |
+|---|---|
+| `supabase migration up --stack phase4-verification`, `supabase migration list --stack phase4-verification` and `supabase db reset --stack phase4-verification --no-seed` | The Phase 4 migration applied over Phase 3. The history matched all five versions. The same migrations then rebuilt a clean disposable database. |
+| `node supabase/tests/phase4_catalog.mjs` | Seven groups passed, covering the seeds, role and assignment scope, independent slots, publication, archive, restore and deactivated-account provisioning. The fixture verifies that the database rejects a partially translated custom instance. |
+| Phase 2 direct API and Phase 3 Auth scripts against `phase4-verification` | Fourteen Phase 2 and ten Phase 3 portable-handler groups passed after the Phase 4 migration. |
+| `supabase db query --stack phase4-verification --file supabase/tests/phase2_invariants.sql` and `supabase db advisors --stack phase4-verification --type all --level warn --fail-on warn` | SQL invariants passed. Security and performance advisors reported no issues. |
+| `flutter pub get --offline --enforce-lockfile`, `flutter gen-l10n`, Dart format check and `flutter analyze --no-pub` | Dependencies resolved from the lockfile, localization generation succeeded, all 27 Dart files passed the format check and analysis reported no issues. |
+| `flutter test --no-pub --reporter expanded` | All 14 tests passed, including administrator publication and back navigation, localized catalog retry, device locale, Arabic RTL and account preference rollback. |
+| `node --experimental-strip-types --test --test-reporter=dot supabase/tests/account_admin.test.mjs` | All five handler tests passed. |
+| `flutter build apk --debug --no-pub` and Android SDK `apksigner verify --verbose` | Built `app/build/app/outputs/flutter-apk/app-debug.apk` and verified its v2 signature. SHA-256 `17628F73037F44787ED33F61DAC769353A7DBDD9D3215957AFBBEA725AC3A559`. |
+
+The disposable test container and bridge were removed and Docker Desktop returned to its stopped state. The hosted catalog and physical Android RTL checks remain pending. On the owner-authorized development project, apply the catalog migration, assign starter templates to test accounts and check all three languages on a phone. See [deployment.md](deployment.md). Realtime catalog refresh is in Phase 9.
+
+The next incomplete phase is Phase 5 — Dashboard and deadlines. Confirm the separate notes and amount workflow before implementing it.
 
 ## Phase 3 work log
 
@@ -40,7 +61,7 @@ Phase 0 produced the planning documents. Phase 1 adds the launch shell and local
 
 The experimental Supabase CLI 3.4.0 native gateway returned HTTP 404 after `functions serve`. Eager stack startup timed out. Standalone Deno verified the function's HTTP entry point, and the Supabase gateway route remains unverified. The isolated containers and their dedicated networks were removed. Docker Desktop was returned to its manually paused state.
 
-Hosted Function routing, SMTP delivery and secure storage on a physical Android phone remain unverified. The owner needs to authorize a hosted development project, configure custom SMTP and the Auth templates, and bootstrap the first administrator with TOTP using [the setup guide](deployment.md#phase-3-authentication-setup). All 33 product requirement sections remain unchanged. The next incomplete phase is Phase 4 — Categories and translations.
+Hosted Function routing, SMTP delivery and secure storage on a physical Android phone remain unverified. The owner needs to authorize a hosted development project, configure custom SMTP and the Auth templates, and bootstrap the first administrator with TOTP using [the setup guide](deployment.md#phase-3-authentication-setup). All 33 product requirement sections remain unchanged.
 
 ## Phase 2 work log
 

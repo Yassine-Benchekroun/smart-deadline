@@ -2,22 +2,30 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import 'account_screens.dart';
 import 'auth_form.dart';
 import 'auth_repository.dart';
 
 enum _EntryMode { signIn, invite, recoveryEmail, recoveryCode }
 
-const _emailField = AuthField('Email address', AuthFieldKind.email);
-const _passwordFields = [
-  AuthField('New password', AuthFieldKind.password),
-  AuthField('Confirm new password', AuthFieldKind.password),
-];
+typedef CatalogBuilder = Widget Function(
+  BuildContext context,
+  AccountIdentity identity,
+  VoidCallback close,
+);
 
 class AuthGate extends StatefulWidget {
-  const AuthGate({super.key, required this.repository});
+  const AuthGate({
+    super.key,
+    required this.repository,
+    required this.onLanguageChanged,
+    this.catalogBuilder,
+  });
 
   final AuthRepository repository;
+  final ValueChanged<String?> onLanguageChanged;
+  final CatalogBuilder? catalogBuilder;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -29,6 +37,11 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   var _entry = _EntryMode.signIn;
   String? _recoveryEmail;
   SessionRoute? _route;
+  String? _guestLanguage;
+  String? _pendingLanguage;
+  Object? _languageChange;
+  var _languageRevision = 0;
+  var _catalogOpen = false;
   var _failed = false;
   var _checking = false;
   AuthRepository get _repository => widget.repository;
@@ -61,6 +74,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   Future<void> _checkSession({bool clearPrevious = false}) async {
     final previous = _route;
     final generation = ++_generation;
+    final languageRevision = _languageRevision;
     if (clearPrevious) {
       setState(() {
         _checking = true;
@@ -68,9 +82,26 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
       });
     }
     try {
-      final route = await _repository.readSession();
+      var route = await _repository.readSession();
       if (!mounted || generation != _generation) return;
+      final current = _route?.identity;
+      final identity = route.identity;
+      if (languageRevision != _languageRevision &&
+          current?.userId == identity?.userId &&
+          current?.language != null) {
+        route = SessionRoute(
+          identity: identity!.withLanguage(current!.language!),
+        );
+      }
       setState(() {
+        if (current?.userId != identity?.userId ||
+            identity?.status != AccountStatus.active ||
+            identity?.needsPassword == true ||
+            identity?.needsMfa == true) {
+          _pendingLanguage = null;
+          _languageChange = null;
+          _catalogOpen = false;
+        }
         if (route.identity == null &&
             !route.passwordRecovery &&
             (previous?.identity != null ||
@@ -82,12 +113,68 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
         _failed = false;
         _checking = false;
       });
+      _applyLanguage();
     } catch (_) {
       if (!mounted || generation != _generation) return;
       setState(() {
         _failed = true;
         _route = null;
         _checking = false;
+        _pendingLanguage = null;
+        _languageChange = null;
+        _catalogOpen = false;
+      });
+      _applyLanguage();
+    }
+  }
+
+  void _applyLanguage() => widget.onLanguageChanged(
+    _pendingLanguage ?? _route?.identity?.language ?? _guestLanguage,
+  );
+
+  void _changeGuestLanguage(String language) {
+    _guestLanguage = language;
+    _applyLanguage();
+  }
+
+  Future<void> _saveLanguage(String language) async {
+    final identity = _route?.identity;
+    if (_languageChange != null ||
+        identity == null ||
+        identity.language == language) {
+      return;
+    }
+
+    final change = Object();
+    setState(() {
+      _pendingLanguage = language;
+      _languageChange = change;
+    });
+    _applyLanguage();
+
+    try {
+      await _repository.setLanguage(language);
+      if (!mounted || _languageChange != change) return;
+      final current = _route!.identity!;
+      setState(() {
+        _route = SessionRoute(identity: current.withLanguage(language));
+        _languageRevision += 1;
+        _pendingLanguage = null;
+        _languageChange = null;
+      });
+      _applyLanguage();
+    } catch (_) {
+      if (!mounted || _languageChange != change) return;
+      setState(() {
+        _pendingLanguage = null;
+        _languageChange = null;
+      });
+      _applyLanguage();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _route?.identity?.userId != identity.userId) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.languageSaveFailed)),
+        );
       });
     }
   }
@@ -97,11 +184,8 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
       await _repository.signOut();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('The server could not confirm sign-out.'),
-          ),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(context.l10n.signOutFailed)));
       }
     } finally {
       if (mounted) {
@@ -115,23 +199,30 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   }
 
   List<Widget> get _signOutAction => [
-    TextButton(onPressed: _signOut, child: const Text('Sign out')),
+    IconButton(
+      onPressed: _signOut,
+      tooltip: context.l10n.signOut,
+      icon: const Icon(Icons.logout),
+    ),
   ];
 
   void _show(_EntryMode mode) => setState(() => _entry = mode);
 
   Widget _entryPage() {
+    final text = context.l10n;
     final email = _recoveryEmail;
+    final emailField = AuthField(text.emailAddress, AuthFieldKind.email);
     return AuthPage(
-      title: 'Smart Deadline',
+      title: text.appTitle,
+      actions: [LanguageMenu(onSelected: _changeGuestLanguage)],
       child: switch (_entry) {
         _EntryMode.signIn => AuthForm(
           key: const ValueKey('sign-in'),
-          fields: const [
-            _emailField,
-            AuthField('Password', AuthFieldKind.password),
+          fields: [
+            emailField,
+            AuthField(text.password, AuthFieldKind.password),
           ],
-          submitLabel: 'Sign in',
+          submitLabel: text.signIn,
           onSubmit: (values, _) async {
             await _repository.signIn(values[0], values[1]);
             await _checkSession();
@@ -140,21 +231,21 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
           children: [
             TextButton(
               onPressed: () => _show(_EntryMode.invite),
-              child: const Text('Use an invitation code'),
+              child: Text(text.inviteCodeEntry),
             ),
             TextButton(
               onPressed: () => _show(_EntryMode.recoveryEmail),
-              child: const Text('Forgot password?'),
+              child: Text(text.forgotPassword),
             ),
           ],
         ),
         _EntryMode.invite => AuthForm(
           key: const ValueKey('invite'),
-          fields: const [
-            _emailField,
-            AuthField('Invitation code', AuthFieldKind.code),
+          fields: [
+            emailField,
+            AuthField(text.invitationCode, AuthFieldKind.code),
           ],
-          submitLabel: 'Verify invitation',
+          submitLabel: text.verifyInvitation,
           onSubmit: (values, _) async {
             await _repository.acceptInvitation(values[0], values[1]);
             await _checkSession();
@@ -164,8 +255,8 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
         ),
         _EntryMode.recoveryEmail => AuthForm(
           key: const ValueKey('recover-email'),
-          fields: const [_emailField],
-          submitLabel: 'Send recovery code',
+          fields: [emailField],
+          submitLabel: text.sendRecoveryCode,
           onSubmit: (values, _) async {
             await _repository.sendRecoveryCode(values.first);
             if (mounted) {
@@ -182,24 +273,19 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
           key: const ValueKey('recover-code'),
           fields: [
             AuthField(
-              'Email address',
+              text.emailAddress,
               AuthFieldKind.email,
               initial: email ?? '',
             ),
-            const AuthField('Recovery code', AuthFieldKind.code),
+            AuthField(text.recoveryCode, AuthFieldKind.code),
           ],
-          submitLabel: 'Verify recovery code',
+          submitLabel: text.verifyRecoveryCode,
           onSubmit: (values, _) async {
             await _repository.verifyRecoveryCode(values[0], values[1]);
             await _checkSession();
             return null;
           },
-          children: [
-            const Text(
-              'If this account can receive recovery email, a code has been sent.',
-            ),
-            _backToSignIn,
-          ],
+          children: [Text(text.recoveryCodeSent), _backToSignIn],
         ),
       },
     );
@@ -207,37 +293,44 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
 
   Widget get _backToSignIn => TextButton(
     onPressed: () => _show(_EntryMode.signIn),
-    child: const Text('Back to sign in'),
+    child: Text(context.l10n.backToSignIn),
   );
 
-  Widget _passwordPage({required bool recovery, bool needsPassword = true}) =>
-      AuthPage(
-        title: recovery ? 'Reset password' : 'Finish account setup',
-        actions: _signOutAction,
-        child: AuthForm(
-          key: ValueKey(
-            recovery ? 'reset-password' : 'onboarding:$needsPassword',
-          ),
-          fields: recovery || needsPassword ? _passwordFields : const [],
-          selectLanguage: !recovery,
-          submitLabel: recovery ? 'Reset password' : 'Activate account',
-          onSubmit: (values, language) async {
-            if (recovery || needsPassword) {
-              if (passwordIssue(values) case final issue?) return issue;
-            }
-            if (recovery) {
-              await _repository.completeRecovery(values.first);
-            } else {
-              await _repository.completeOnboarding(
-                needsPassword ? values.first : null,
-                language,
-              );
-            }
-            await _checkSession();
-            return null;
-          },
+  Widget _passwordPage({required bool recovery, bool needsPassword = true}) {
+    final text = context.l10n;
+    return AuthPage(
+      title: recovery ? text.resetPassword : text.finishAccountSetup,
+      actions: _signOutAction,
+      child: AuthForm(
+        key: ValueKey(
+          recovery ? 'reset-password' : 'onboarding:$needsPassword',
         ),
-      );
+        fields: recovery || needsPassword
+            ? [
+                AuthField(text.newPassword, AuthFieldKind.password),
+                AuthField(text.confirmNewPassword, AuthFieldKind.password),
+              ]
+            : const [],
+        onLanguageChanged: recovery ? null : _changeGuestLanguage,
+        submitLabel: recovery ? text.resetPassword : text.activateAccount,
+        onSubmit: (values, language) async {
+          if (recovery || needsPassword) {
+            if (passwordIssue(values, text) case final issue?) return issue;
+          }
+          if (recovery) {
+            await _repository.completeRecovery(values.first);
+          } else {
+            await _repository.completeOnboarding(
+              needsPassword ? values.first : null,
+              language,
+            );
+          }
+          await _checkSession();
+          return null;
+        },
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -248,10 +341,10 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
         child: IgnorePointer(ignoring: _checking, child: _routePage()),
       ),
       if (_checking)
-        const Material(
+        Material(
           child: Center(
             child: CircularProgressIndicator(
-              semanticsLabel: 'Verifying session',
+              semanticsLabel: context.l10n.sessionVerifying,
             ),
           ),
         ),
@@ -259,24 +352,27 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   );
 
   Widget _routePage() {
+    final text = context.l10n;
     final route = _route;
     if (route == null) {
       return AuthPage(
-        title: 'Smart Deadline',
-        actions: _failed ? _signOutAction : null,
+        title: text.appTitle,
+        actions: _failed
+            ? _signOutAction
+            : [LanguageMenu(onSelected: _changeGuestLanguage)],
         child: _failed
             ? Column(
                 children: [
-                  const Text('Your session could not be verified.'),
+                  Text(text.sessionVerificationFailed),
                   TextButton(
                     onPressed: () => _checkSession(clearPrevious: true),
-                    child: const Text('Try again'),
+                    child: Text(text.tryAgain),
                   ),
                 ],
               )
-            : const Center(
+            : Center(
                 child: CircularProgressIndicator(
-                  semanticsLabel: 'Verifying session',
+                  semanticsLabel: text.sessionVerifying,
                 ),
               ),
       );
@@ -293,21 +389,18 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     }
     if (identity.status != AccountStatus.active) {
       return AuthPage(
-        title: 'Account unavailable',
+        title: text.accountUnavailable,
         actions: _signOutAction,
-        child: const Text('Contact your administrator for access.'),
+        child: Text(text.contactAdmin),
       );
     }
     if (identity.needsPassword) {
       return AuthPage(
-        title: 'Sign in again',
+        title: text.signInAgain,
         child: Column(
           children: [
-            const Text('Sign in with your password to continue.'),
-            FilledButton(
-              onPressed: _signOut,
-              child: const Text('Return to sign in'),
-            ),
+            Text(text.signInWithPassword),
+            FilledButton(onPressed: _signOut, child: Text(text.returnToSignIn)),
           ],
         ),
       );
@@ -320,12 +413,29 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
         actions: _signOutAction,
       );
     }
+    final catalogBuilder = widget.catalogBuilder;
+    void openCatalog() => setState(() => _catalogOpen = true);
+    void closeCatalog() => setState(() => _catalogOpen = false);
+    if (_catalogOpen && catalogBuilder != null) {
+      final page = catalogBuilder(context, identity, closeCatalog);
+      if (identity.role == AccountRole.admin) return page;
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) closeCatalog();
+        },
+        child: page,
+      );
+    }
     if (identity.role == AccountRole.admin) {
       return AdminAccountsPage(
         key: ValueKey('admin:${identity.userId}'),
         repository: _repository,
         identity: identity,
         signOut: _signOut,
+        onOpenCatalog: catalogBuilder == null ? null : openCatalog,
+        onLanguageChanged: _saveLanguage,
+        savingLanguage: _pendingLanguage != null,
       );
     }
     return AccountPage(
@@ -333,6 +443,9 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
       repository: _repository,
       identity: identity,
       signOut: _signOut,
+      onOpenCatalog: catalogBuilder == null ? null : openCatalog,
+      onLanguageChanged: _saveLanguage,
+      savingLanguage: _pendingLanguage != null,
     );
   }
 }
@@ -365,80 +478,80 @@ class _MfaPageState extends State<_MfaPage> {
   }
 
   @override
-  Widget build(BuildContext context) => AuthPage(
-    title: 'Verify administrator',
-    actions: widget.actions,
-    child: FutureBuilder<List<String>>(
-      future: _factors,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return TextButton(
-            onPressed: () =>
-                setState(() => _factors = widget.repository.verifiedFactors()),
-            child: const Text('Retry loading authenticators'),
-          );
-        }
-        if (!snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final factors = snapshot.data!;
-        final setup = _setup;
-        if (setup == null && factors.isEmpty) {
-          return AuthForm(
-            key: const ValueKey('enroll-totp'),
-            fields: const [],
-            submitLabel: 'Set up an authenticator',
-            onSubmit: (_, _) async {
-              final enrolled = await widget.repository.enrollTotp();
-              if (mounted) setState(() => _setup = enrolled);
-              return null;
-            },
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (setup != null) ...[
-              const Text(
-                'Enter this setup key in your authenticator, then enter the six-digit code.',
+  Widget build(BuildContext context) {
+    final text = context.l10n;
+    return AuthPage(
+      title: text.verifyAdministrator,
+      actions: widget.actions,
+      child: FutureBuilder<List<String>>(
+        future: _factors,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return TextButton(
+              onPressed: () => setState(
+                () => _factors = widget.repository.verifiedFactors(),
               ),
-              const SizedBox(height: 12),
-              SelectableText(setup.secret, textDirection: TextDirection.ltr),
-              const SizedBox(height: 12),
-            ] else if (factors.length > 1)
-              DropdownButtonFormField<String>(
-                initialValue: _selected ?? factors.first,
-                decoration: const InputDecoration(labelText: 'Authenticator'),
-                items: [
-                  for (var i = 0; i < factors.length; i++)
-                    DropdownMenuItem(
-                      value: factors[i],
-                      child: Text('Authenticator ${i + 1}'),
-                    ),
-                ],
-                onChanged: (value) => setState(() => _selected = value),
-              ),
-            AuthForm(
-              key: const ValueKey('verify-totp'),
-              fields: const [
-                AuthField('Authenticator code', AuthFieldKind.code),
-              ],
-              submitLabel: 'Verify code',
-              onSubmit: (values, _) async {
-                if (values.first.length != 6) {
-                  return 'Enter the six-digit code.';
-                }
-                await widget.repository.verifyTotp(
-                  setup?.id ?? _selected ?? factors.first,
-                  values.first,
-                );
-                await widget.afterVerification();
+              child: Text(text.retryAuthenticators),
+            );
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final factors = snapshot.data!;
+          final setup = _setup;
+          if (setup == null && factors.isEmpty) {
+            return AuthForm(
+              key: const ValueKey('enroll-totp'),
+              fields: const [],
+              submitLabel: text.setupAuthenticator,
+              onSubmit: (_, _) async {
+                final enrolled = await widget.repository.enrollTotp();
+                if (mounted) setState(() => _setup = enrolled);
                 return null;
               },
-            ),
-          ],
-        );
-      },
-    ),
-  );
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (setup != null) ...[
+                Text(text.setupTotpInstructions),
+                const SizedBox(height: 12),
+                SelectableText(setup.secret, textDirection: TextDirection.ltr),
+                const SizedBox(height: 12),
+              ] else if (factors.length > 1)
+                DropdownButtonFormField<String>(
+                  initialValue: _selected ?? factors.first,
+                  decoration: InputDecoration(labelText: text.authenticator),
+                  items: [
+                    for (var i = 0; i < factors.length; i++)
+                      DropdownMenuItem(
+                        value: factors[i],
+                        child: Text(text.authenticatorNumber(i + 1)),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() => _selected = value),
+                ),
+              AuthForm(
+                key: const ValueKey('verify-totp'),
+                fields: [AuthField(text.authenticatorCode, AuthFieldKind.code)],
+                submitLabel: text.verifyCode,
+                onSubmit: (values, _) async {
+                  if (values.first.length != 6) {
+                    return text.sixDigitCode;
+                  }
+                  await widget.repository.verifyTotp(
+                    setup?.id ?? _selected ?? factors.first,
+                    values.first,
+                  );
+                  await widget.afterVerification();
+                  return null;
+                },
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }

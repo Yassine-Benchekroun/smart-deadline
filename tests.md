@@ -88,6 +88,12 @@ The suite uses local email capture, real Auth sessions and the production handle
 
 Run the Phase 2 regression against the same migrated stack with `SMART_DEADLINE_TEST_STACK=phase3-verification`. Recheck Flutter secure storage on a native device and SMTP delivery in the owner-authorized development project.
 
+## Phase 4 catalog checks
+
+Apply all migrations to a disposable local stack with no published ports named `phase4-verification`. From that stack's project directory, run `node supabase/tests/phase4_catalog.mjs`. It checks the editable seed definitions, scoped snapshots, atomic publication, independent slots, assignment revocation, and restoration. Rebuild the disposable database before repeating the catalog suite to keep its starter data clean. Set `SMART_DEADLINE_TEST_STACK=phase4-verification` for the Phase 2 and Phase 3 regression scripts. Run the Phase 3 script before fixtures that create an administrator.
+
+From `app/`, run `flutter analyze` and `flutter test`. The catalog widgets verify administrator publication and navigation, independent cards, live locale changes, Arabic RTL, error recovery and missing-name rendering. Hosted validation should repeat the assignment and publication flows with authorized test accounts.
+
 ## Mandatory integration fixture (fake clock)
 A and B have same end date 2029-12-12 and separate records. A Arabic, B French. Rule X=3, 10:00 Morocco time, daily, no overdue. At Dec 9 10:00 each gets correct language and 3-day text. On Dec 10 before 10:00 A saves 2037-12-12. Assert start 2029-12-10, new revision, old history, calendar event moved, old pending jobs invalidated. B unchanged. Dec 10 B gets French 2-day alert only; A none. B selects English after send. Dec 11 and 12 B gets English tomorrow/today; A none. Dec 13 neither eligible by default. Advance to Dec 9 2037 and confirm A new window begins if unchanged. Also run variants with save failure, after-10:00 renewal, overlapping worker, timezone transition and admin changing dates. See notifications.md.
 

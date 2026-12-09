@@ -5,6 +5,7 @@ import 'app/smart_deadline_app.dart';
 import 'auth/auth_repository.dart';
 import 'auth/backend_config.dart';
 import 'auth/secure_session_store.dart';
+import 'catalog/catalog_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,6 +31,11 @@ Future<void> main() async {
     runApp(
       SmartDeadlineApp(
         repository: SupabaseAuthRepository(supabase.client, storage),
+        catalogBuilder: (context, identity, close) => CatalogScreen(
+          client: supabase.client,
+          identity: identity,
+          onClose: close,
+        ),
       ),
     );
   } catch (_) {

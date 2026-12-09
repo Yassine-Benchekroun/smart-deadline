@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
+import '../l10n/app_localizations.dart';
+import '../l10n/l10n.dart';
 import 'auth_form.dart';
 import 'auth_repository.dart';
 
@@ -12,13 +14,19 @@ class AccountPage extends StatefulWidget {
     required this.repository,
     required this.identity,
     required this.signOut,
+    required this.onLanguageChanged,
+    required this.savingLanguage,
     this.back,
+    this.onOpenCatalog,
   });
 
   final AuthRepository repository;
   final AccountIdentity identity;
   final VoidCallback signOut;
+  final ValueChanged<String> onLanguageChanged;
+  final bool savingLanguage;
   final VoidCallback? back;
+  final VoidCallback? onOpenCatalog;
 
   @override
   State<AccountPage> createState() => _AccountPageState();
@@ -35,119 +43,155 @@ class _AccountPageState extends State<AccountPage> {
 
   Widget get _cancel => TextButton(
     onPressed: () => _open(_AccountView.menu),
-    child: const Text('Cancel'),
+    child: Text(context.l10n.cancel),
   );
 
   @override
-  Widget build(BuildContext context) => AuthPage(
-    title: 'My account',
-    actions: [
-      if (widget.back != null)
-        TextButton(onPressed: widget.back, child: const Text('Accounts')),
-      TextButton(onPressed: widget.signOut, child: const Text('Sign out')),
-    ],
-    child: switch (_view) {
-      _AccountView.menu => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_message case final message?)
-            Semantics(liveRegion: true, child: Text(message)),
-          ListTile(
-            title: const Text('Display name'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _open(_AccountView.name),
+  Widget build(BuildContext context) {
+    final text = context.l10n;
+    return AuthPage(
+      title: text.myAccount,
+      actions: [
+        if (widget.back != null)
+          IconButton(
+            onPressed: widget.back,
+            tooltip: text.accounts,
+            icon: const Icon(Icons.people_outline),
           ),
-          ListTile(
-            title: const Text('Change password'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _open(_AccountView.password),
-          ),
-          ListTile(
-            title: const Text('Delete account'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _open(_AccountView.remove),
-          ),
-        ],
-      ),
-      _AccountView.name => AuthForm(
-        key: const ValueKey('own-display-name'),
-        fields: const [
-          AuthField('Display name', AuthFieldKind.text, required: false),
-        ],
-        submitLabel: 'Save display name',
-        onSubmit: (values, _) async {
-          await widget.repository.updateAccountName(
-            widget.identity.userId,
-            values.first.trim(),
-          );
-          if (mounted) _open(_AccountView.menu, message: 'Display name saved.');
-          return null;
-        },
-        children: [_cancel],
-      ),
-      _AccountView.password => AuthForm(
-        key: const ValueKey('change-password'),
-        fields: const [
-          AuthField('New password', AuthFieldKind.password),
-          AuthField('Confirm new password', AuthFieldKind.password),
-          AuthField(
-            'Email verification code',
-            AuthFieldKind.code,
-            required: false,
-          ),
-        ],
-        secondaryLabel: 'Send verification code',
-        onSecondary: () async {
-          await widget.repository.sendPasswordChangeCode();
-          return 'Verification code requested.';
-        },
-        submitLabel: 'Change password',
-        onSubmit: (values, _) async {
-          if (passwordIssue(values) case final issue?) return issue;
-          await widget.repository.changePassword(values[0], values[2]);
-          if (mounted) _open(_AccountView.menu, message: 'Password changed.');
-          return null;
-        },
-        children: [_cancel],
-      ),
-      _AccountView.remove => AuthForm(
-        key: const ValueKey('delete-own-account'),
-        intro: const Text(
-          'This permanently removes your account and its data. Type DELETE to confirm.',
+        IconButton(
+          onPressed: widget.signOut,
+          tooltip: text.signOut,
+          icon: const Icon(Icons.logout),
         ),
-        fields: const [AuthField('Confirmation', AuthFieldKind.text)],
-        submitLabel: 'Permanently delete my account',
-        onSubmit: (values, _) async {
-          if (values.first.trim() != 'DELETE') return 'Type DELETE to confirm.';
-          try {
-            final operation = await widget.repository.accountAction(
-              AccountOperation.delete,
-              userId: widget.identity.userId,
+      ],
+      child: switch (_view) {
+        _AccountView.menu => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_message case final message?)
+              Semantics(liveRegion: true, child: Text(message)),
+            if (widget.onOpenCatalog case final openCatalog?)
+              ListTile(
+                leading: const Icon(Icons.category_outlined),
+                title: Text(text.catalogTitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: openCatalog,
+              ),
+            LanguagePicker(
+              onChanged: widget.savingLanguage
+                  ? null
+                  : (language) {
+                      setState(() => _message = null);
+                      widget.onLanguageChanged(language);
+                    },
+            ),
+            if (widget.savingLanguage)
+              LinearProgressIndicator(semanticsLabel: text.savingLanguage),
+            ListTile(
+              title: Text(text.displayName),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _open(_AccountView.name),
+            ),
+            ListTile(
+              title: Text(text.changePassword),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _open(_AccountView.password),
+            ),
+            ListTile(
+              title: Text(text.deleteAccount),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _open(_AccountView.remove),
+            ),
+          ],
+        ),
+        _AccountView.name => AuthForm(
+          key: const ValueKey('own-display-name'),
+          fields: [
+            AuthField(text.displayName, AuthFieldKind.text, required: false),
+          ],
+          submitLabel: text.saveDisplayName,
+          onSubmit: (values, _) async {
+            await widget.repository.updateAccountName(
+              widget.identity.userId,
+              values.first.trim(),
             );
             if (mounted) {
-              ScaffoldMessenger.of(this.context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    operation.completed
-                        ? 'Account deleted.'
-                        : 'Account deletion requested.',
-                  ),
-                ),
+              _open(
+                _AccountView.menu,
+                message: this.context.l10n.displayNameSaved,
               );
-              widget.signOut();
             }
-          } on FunctionException catch (error) {
-            if (error.status == 403) {
-              return 'Deletion was denied. Try again after a fresh sign-in, or contact your administrator.';
+            return null;
+          },
+          children: [_cancel],
+        ),
+        _AccountView.password => AuthForm(
+          key: const ValueKey('change-password'),
+          fields: [
+            AuthField(text.newPassword, AuthFieldKind.password),
+            AuthField(text.confirmNewPassword, AuthFieldKind.password),
+            AuthField(
+              text.emailVerificationCode,
+              AuthFieldKind.code,
+              required: false,
+            ),
+          ],
+          secondaryLabel: text.sendVerificationCode,
+          onSecondary: () async {
+            await widget.repository.sendPasswordChangeCode();
+            return text.verificationCodeRequested;
+          },
+          submitLabel: text.changePassword,
+          onSubmit: (values, _) async {
+            if (passwordIssue(values, text) case final issue?) return issue;
+            await widget.repository.changePassword(values[0], values[2]);
+            if (mounted) {
+              _open(
+                _AccountView.menu,
+                message: this.context.l10n.passwordChanged,
+              );
             }
-            rethrow;
-          }
-          return null;
-        },
-        children: [_cancel],
-      ),
-    },
-  );
+            return null;
+          },
+          children: [_cancel],
+        ),
+        _AccountView.remove => AuthForm(
+          key: const ValueKey('delete-own-account'),
+          intro: Text(text.ownDeletionWarning),
+          fields: [AuthField(text.confirmation, AuthFieldKind.text)],
+          submitLabel: text.permanentlyDeleteMine,
+          onSubmit: (values, _) async {
+            if (values.first.trim() != 'DELETE') return text.deleteConfirmation;
+            try {
+              final operation = await widget.repository.accountAction(
+                AccountOperation.delete,
+                userId: widget.identity.userId,
+              );
+              if (mounted) {
+                ScaffoldMessenger.of(this.context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      operation.completed
+                          ? text.accountDeleted
+                          : text.accountDeletionRequested,
+                    ),
+                  ),
+                );
+                widget.signOut();
+              }
+            } on FunctionException catch (error) {
+              if (error.status == 403) {
+                return text.accountDeletionDenied;
+              }
+              rethrow;
+            }
+            return null;
+          },
+          children: [_cancel],
+        ),
+      },
+    );
+  }
 }
 
 enum _AdminView { directory, invite, edit, confirm, ownAccount }
@@ -167,11 +211,17 @@ class AdminAccountsPage extends StatefulWidget {
     required this.repository,
     required this.identity,
     required this.signOut,
+    required this.onLanguageChanged,
+    required this.savingLanguage,
+    this.onOpenCatalog,
   });
 
   final AuthRepository repository;
   final AccountIdentity identity;
   final VoidCallback signOut;
+  final ValueChanged<String> onLanguageChanged;
+  final bool savingLanguage;
+  final VoidCallback? onOpenCatalog;
 
   @override
   State<AdminAccountsPage> createState() => _AdminAccountsPageState();
@@ -185,6 +235,8 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
   AccountOperation? _pending;
   LifecycleAction? _retry;
   String? _message;
+
+  AppLocalizations get _text => context.l10n;
 
   @override
   void initState() {
@@ -237,33 +289,33 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
             account.email != account.name &&
             account.name != null)
           account.email!,
-        '${account.role == AccountRole.admin ? 'Administrator' : 'Regular user'} · ${account.status.name}',
+        '${account.role == AccountRole.admin ? _text.administrator : _text.regularUser} · ${_accountStatus(account.status)}',
       ].join('\n'),
     ),
     trailing: PopupMenuButton<_ManageAccount>(
-      tooltip: 'Manage account',
+      tooltip: _text.manageAccount,
       onSelected: (choice) => _manage(account, choice),
       itemBuilder: (context) => [
-        const PopupMenuItem(
+        PopupMenuItem(
           value: _ManageAccount.rename,
-          child: Text('Edit display name'),
+          child: Text(_text.editDisplayName),
         ),
         if (account.id != widget.identity.userId) ...[
           if (account.status == AccountStatus.active ||
               account.status == AccountStatus.pending)
-            const PopupMenuItem(
+            PopupMenuItem(
               value: _ManageAccount.deactivate,
-              child: Text('Deactivate'),
+              child: Text(_text.deactivate),
             ),
           if (account.status == AccountStatus.deactivated)
-            const PopupMenuItem(
+            PopupMenuItem(
               value: _ManageAccount.activate,
-              child: Text('Activate'),
+              child: Text(_text.activate),
             ),
           if (account.status != AccountStatus.deleting)
-            const PopupMenuItem(
+            PopupMenuItem(
               value: _ManageAccount.delete,
-              child: Text('Delete account'),
+              child: Text(_text.deleteAccount),
             ),
         ],
       ],
@@ -278,11 +330,11 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
         textInputAction: TextInputAction.search,
         onSubmitted: (_) => _reload(),
         decoration: InputDecoration(
-          labelText: 'Search name, email, or account ID',
+          labelText: _text.searchAccountHint,
           border: const OutlineInputBorder(),
           suffixIcon: IconButton(
             onPressed: _reload,
-            tooltip: 'Search accounts',
+            tooltip: _text.searchAccounts,
             icon: const Icon(Icons.search),
           ),
         ),
@@ -290,8 +342,14 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
       const SizedBox(height: 12),
       FilledButton(
         onPressed: () => setState(() => _view = _AdminView.invite),
-        child: const Text('Invite user'),
+        child: Text(_text.inviteUser),
       ),
+      if (widget.onOpenCatalog case final openCatalog?)
+        OutlinedButton.icon(
+          onPressed: openCatalog,
+          icon: const Icon(Icons.category_outlined),
+          label: Text(_text.catalogTitle),
+        ),
       if (_message case final message?)
         Semantics(liveRegion: true, child: Text(message)),
       FutureBuilder<_Directory>(
@@ -303,29 +361,28 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
           if (snapshot.hasError) {
             return TextButton(
               onPressed: _reload,
-              child: const Text('Retry loading accounts'),
+              child: Text(_text.retryAccounts),
             );
           }
           final directory = snapshot.requireData;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (directory.accounts.isEmpty)
-                const Text('No matching accounts.'),
+              if (directory.accounts.isEmpty) Text(_text.noMatchingAccounts),
               if (directory.accounts.length == 50)
-                const Text(
-                  'Showing 50 accounts. Narrow your search to see others.',
-                ),
+                Text(_text.accountSearchLimit(directory.accounts.length)),
               ...directory.accounts.map(_accountTile),
               if (directory.operations.isNotEmpty) ...[
                 const Divider(),
                 Text(
-                  'Unfinished account actions',
+                  _text.unfinishedAccountActions,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 for (final action in directory.operations)
                   ListTile(
-                    title: Text('${action.action} · ${action.state}'),
+                    title: Text(
+                      '${_actionType(action.action)} · ${_actionStatus(action.state)}',
+                    ),
                     subtitle: Text(action.userId ?? action.id),
                     trailing: TextButton(
                       onPressed: () => setState(() {
@@ -333,7 +390,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
                         _pending = AccountOperation.retry;
                         _view = _AdminView.confirm;
                       }),
-                      child: const Text('Retry'),
+                      child: Text(_text.retry),
                     ),
                   ),
               ],
@@ -345,7 +402,29 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
   );
 
   Widget get _cancel =>
-      TextButton(onPressed: _reload, child: const Text('Cancel'));
+      TextButton(onPressed: _reload, child: Text(_text.cancel));
+
+  String _accountStatus(AccountStatus status) => switch (status) {
+    AccountStatus.pending => _text.statusPending,
+    AccountStatus.active => _text.statusActive,
+    AccountStatus.deactivated => _text.statusDeactivated,
+    AccountStatus.deleting => _text.statusDeleting,
+  };
+
+  String _actionType(String action) => switch (action) {
+    'invite' => _text.inviteUser,
+    'activate' => _text.activate,
+    'deactivate' => _text.deactivate,
+    'delete' => _text.deleteAccount,
+    _ => _text.manageAccount,
+  };
+
+  String _actionStatus(String status) => switch (status) {
+    'pending' => _text.statusPending,
+    'running' => _text.statusProcessing,
+    'done' || 'completed' => _text.statusCompleted,
+    _ => _text.statusFailed,
+  };
 
   Future<String?> _invite(List<String> values, String _) async {
     final operation = await widget.repository.accountAction(
@@ -355,8 +434,8 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
     if (mounted) {
       _reload(
         message: operation.completed
-            ? 'Invitation sent.'
-            : 'Invitation is pending. Check unfinished actions.',
+            ? _text.invitationSent
+            : _text.invitationPending,
       );
     }
     return null;
@@ -373,24 +452,22 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
         children: [
           if (target != null) Text(_summary(target)),
           if (operation == AccountOperation.delete)
-            const Text(
-              'This permanently removes the account and its data. Type DELETE to confirm.',
-            ),
+            Text(_text.accountDeletionWarning),
         ],
       ),
       fields: operation == AccountOperation.delete
-          ? const [AuthField('Confirmation', AuthFieldKind.text)]
+          ? [AuthField(_text.confirmation, AuthFieldKind.text)]
           : const [],
       submitLabel: switch (operation) {
-        AccountOperation.activate => 'Confirm activation',
-        AccountOperation.deactivate => 'Confirm deactivation',
-        AccountOperation.delete => 'Permanently delete this account',
-        _ => 'Retry account action',
+        AccountOperation.activate => _text.confirmActivation,
+        AccountOperation.deactivate => _text.confirmDeactivation,
+        AccountOperation.delete => _text.permanentlyDeleteAccount,
+        _ => _text.retryAccountAction,
       },
       onSubmit: (values, _) async {
         if (operation == AccountOperation.delete &&
             values.first.trim() != 'DELETE') {
-          return 'Type DELETE to confirm.';
+          return _text.deleteConfirmation;
         }
         final result = await widget.repository.accountAction(
           operation,
@@ -400,8 +477,8 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
         if (mounted) {
           _reload(
             message: result.completed
-                ? 'Account action completed.'
-                : 'Account action is pending.',
+                ? _text.accountActionCompleted
+                : _text.accountActionPending,
           );
         }
         return null;
@@ -418,23 +495,30 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
         identity: widget.identity,
         signOut: widget.signOut,
         back: _reload,
+        onLanguageChanged: widget.onLanguageChanged,
+        savingLanguage: widget.savingLanguage,
       );
     }
     return AuthPage(
-      title: 'Account administration',
+      title: _text.accountAdministration,
       actions: [
-        TextButton(
+        IconButton(
           onPressed: () => setState(() => _view = _AdminView.ownAccount),
-          child: const Text('My account'),
+          tooltip: _text.myAccount,
+          icon: const Icon(Icons.person_outline),
         ),
-        TextButton(onPressed: widget.signOut, child: const Text('Sign out')),
+        IconButton(
+          onPressed: widget.signOut,
+          tooltip: _text.signOut,
+          icon: const Icon(Icons.logout),
+        ),
       ],
       child: switch (_view) {
         _AdminView.directory || _AdminView.ownAccount => _directoryPage(),
         _AdminView.invite => AuthForm(
           key: const ValueKey('invite-user'),
-          fields: const [AuthField('Email address', AuthFieldKind.email)],
-          submitLabel: 'Send invitation',
+          fields: [AuthField(_text.emailAddress, AuthFieldKind.email)],
+          submitLabel: _text.sendInvitation,
           onSubmit: _invite,
           children: [_cancel],
         ),
@@ -442,19 +526,19 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
           key: const ValueKey('rename-user'),
           fields: [
             AuthField(
-              'Display name',
+              _text.displayName,
               AuthFieldKind.text,
               required: false,
               initial: _target!.name ?? '',
             ),
           ],
-          submitLabel: 'Save display name',
+          submitLabel: _text.saveDisplayName,
           onSubmit: (values, _) async {
             await widget.repository.updateAccountName(
               _target!.id,
               values.first.trim(),
             );
-            if (mounted) _reload(message: 'Display name saved.');
+            if (mounted) _reload(message: _text.displayNameSaved);
             return null;
           },
           children: [_cancel],
