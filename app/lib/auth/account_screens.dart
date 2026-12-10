@@ -196,7 +196,7 @@ class _AccountPageState extends State<AccountPage> {
 
 enum _AdminView { directory, invite, edit, confirm, ownAccount }
 
-enum _ManageAccount { rename, deactivate, activate, delete }
+enum _ManageAccount { rename, deactivate, activate, delete, deadlines }
 
 class _Directory {
   const _Directory(this.accounts, this.operations);
@@ -214,6 +214,7 @@ class AdminAccountsPage extends StatefulWidget {
     required this.onLanguageChanged,
     required this.savingLanguage,
     this.onOpenCatalog,
+    this.onOpenDeadlines,
   });
 
   final AuthRepository repository;
@@ -222,6 +223,7 @@ class AdminAccountsPage extends StatefulWidget {
   final ValueChanged<String> onLanguageChanged;
   final bool savingLanguage;
   final VoidCallback? onOpenCatalog;
+  final ValueChanged<AccountSummary>? onOpenDeadlines;
 
   @override
   State<AdminAccountsPage> createState() => _AdminAccountsPageState();
@@ -269,6 +271,10 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
       account.name ?? account.email ?? account.id;
 
   void _manage(AccountSummary account, _ManageAccount choice) {
+    if (choice == _ManageAccount.deadlines) {
+      widget.onOpenDeadlines?.call(account);
+      return;
+    }
     setState(() {
       _target = account;
       _retry = null;
@@ -296,6 +302,13 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
       tooltip: _text.manageAccount,
       onSelected: (choice) => _manage(account, choice),
       itemBuilder: (context) => [
+        if (widget.onOpenDeadlines != null &&
+            (account.status == AccountStatus.active ||
+                account.status == AccountStatus.deactivated))
+          PopupMenuItem(
+            value: _ManageAccount.deadlines,
+            child: Text(_text.dashboardTitle),
+          ),
         PopupMenuItem(
           value: _ManageAccount.rename,
           child: Text(_text.editDisplayName),

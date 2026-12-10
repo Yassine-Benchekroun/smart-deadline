@@ -11,11 +11,13 @@ class SmartDeadlineApp extends StatefulWidget {
     this.repository,
     this.startupFailed = false,
     this.catalogBuilder,
+    this.dashboardBuilder,
   });
 
   final AuthRepository? repository;
   final bool startupFailed;
   final CatalogBuilder? catalogBuilder;
+  final DashboardBuilder? dashboardBuilder;
 
   @override
   State<SmartDeadlineApp> createState() => _SmartDeadlineAppState();
@@ -50,6 +52,7 @@ class _SmartDeadlineAppState extends State<SmartDeadlineApp> {
           : AuthGate(
               repository: widget.repository!,
               catalogBuilder: widget.catalogBuilder,
+              dashboardBuilder: widget.dashboardBuilder,
               onLanguageChanged: _setLanguage,
             ),
     );

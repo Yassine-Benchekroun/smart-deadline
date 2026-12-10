@@ -6,6 +6,8 @@ import 'auth/auth_repository.dart';
 import 'auth/backend_config.dart';
 import 'auth/secure_session_store.dart';
 import 'catalog/catalog_screen.dart';
+import 'deadlines/deadline_dashboard.dart';
+import 'deadlines/deadline_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,6 +30,7 @@ Future<void> main() async {
       ),
       debug: false,
     );
+    final deadlines = DeadlineRepository(supabase.client);
     runApp(
       SmartDeadlineApp(
         repository: SupabaseAuthRepository(supabase.client, storage),
@@ -36,6 +39,18 @@ Future<void> main() async {
           identity: identity,
           onClose: close,
         ),
+        dashboardBuilder: (context, identity, {profile, owner, onClose}) =>
+            DeadlineDashboard(
+              key: ValueKey(
+                '${identity.userId}:${owner?.id ?? identity.userId}',
+              ),
+              repository: deadlines,
+              profile: profile,
+              ownerId: owner?.id,
+              ownerLabel: owner?.name ?? owner?.email,
+              onClose: onClose,
+              canEdit: owner == null || owner.status == AccountStatus.active,
+            ),
       ),
     );
   } catch (_) {

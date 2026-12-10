@@ -119,5 +119,40 @@
   "catalogEmpty": "No categories are assigned to you yet.",
   "catalogUnavailable": "Could not load categories.",
   "catalogNameUnavailable": "Name unavailable",
-  "closeCatalog": "Close categories"
+  "closeCatalog": "Close categories",
+  "dashboardTitle": "Deadlines",
+  "dashboardHome": "Home",
+  "dashboardHistory": "History",
+  "dashboardProfile": "Profile",
+  "dashboardEmpty": "No deadlines are assigned yet.",
+  "dashboardUnavailable": "Could not load deadlines.",
+  "dashboardNoDocuments": "This category has no deadline types yet.",
+  "dashboardAttention": "Needs attention",
+  "dashboardTotal": "Total",
+  "dashboardValid": "Valid",
+  "dashboardUpcoming": "Upcoming",
+  "dashboardUrgent": "Urgent",
+  "dashboardExpired": "Expired",
+  "dashboardUnconfigured": "Unconfigured",
+  "dashboardStart": "Start date",
+  "dashboardEnd": "End date",
+  "dashboardDetails": "Details",
+  "dashboardRenew": "Renew",
+  "dashboardSetDeadline": "Set deadline",
+  "dashboardRemaining": "{count, plural, =0 {Due today} one {1 day left} other {{count} days left}}",
+  "dashboardOverdue": "{count, plural, one {1 day overdue} other {{count} days overdue}}",
+  "@dashboardRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@dashboardOverdue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

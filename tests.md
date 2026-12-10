@@ -94,6 +94,10 @@ Apply all migrations to a disposable local stack with no published ports named `
 
 From `app/`, run `flutter analyze` and `flutter test`. The catalog widgets verify administrator publication and navigation, independent cards, live locale changes, Arabic RTL, error recovery and missing-name rendering. Hosted validation should repeat the assignment and publication flows with authorized test accounts.
 
+## Phase 5 dashboard and deadline checks
+
+Apply all migrations to the disposable local Supabase stack named `phase5-verification`. Run `node supabase/tests/phase5_deadlines.mjs` inside its isolated project directory. Set `SMART_DEADLINE_TEST_STACK=phase5-verification` for the earlier Phase 2–4 API suites. Run the Phase 3 suite before fixtures that create an administrator. The Phase 5 fixture checks the authoritative date and lead, account scope and MFA, changed and unchanged dates, concurrency, history paging and revocation. Use the Flutter tests to check status boundaries, localized date-only renewal, server acknowledgment and separate detail editing.
+
 ## Mandatory integration fixture (fake clock)
 A and B have same end date 2029-12-12 and separate records. A Arabic, B French. Rule X=3, 10:00 Morocco time, daily, no overdue. At Dec 9 10:00 each gets correct language and 3-day text. On Dec 10 before 10:00 A saves 2037-12-12. Assert start 2029-12-10, new revision, old history, calendar event moved, old pending jobs invalidated. B unchanged. Dec 10 B gets French 2-day alert only; A none. B selects English after send. Dec 11 and 12 B gets English tomorrow/today; A none. Dec 13 neither eligible by default. Advance to Dec 9 2037 and confirm A new window begins if unchanged. Also run variants with save failure, after-10:00 renewal, overlapping worker, timezone transition and admin changing dates. See notifications.md.
 

@@ -1,6 +1,6 @@
 # Project progress
 
-Updated 2026-12-09.
+Updated 2026-12-10.
 
 ## Current state
 
@@ -11,7 +11,7 @@ Updated 2026-12-09.
 | 2 — Database and RLS | Complete. Fresh migrations, database invariants and 14 direct API test groups passed. |
 | 3 — Authentication | Complete. Managed Auth, session security and account lifecycle passed local integration. Hosted verification is pending owner setup. |
 | 4 — Categories and translations | Complete. Catalog and localization passed local database and Flutter verification. |
-| 5 — Dashboard and deadlines | Not started |
+| 5 — Dashboard and deadlines | In progress. Dashboard, date-only renewal and history are implemented. Regular-user notes and amount need the owner’s decision. |
 | 6 — Calendar | Not started |
 | 7 — Notification engine | Not started |
 | 8 — Renewal/notification integration | Not started |
@@ -20,6 +20,23 @@ Updated 2026-12-09.
 | 11 — Deployment/APK | Not started |
 
 Phase 0 produced the planning documents. Phase 1 adds the launch shell and local tooling. Feature tests and the application security audit are later-phase work.
+
+## Phase 5 work log
+
+- Added the dashboard endpoint and Flutter dashboard, details, date-only setup and renewal, and paginated renewal history. The dashboard uses the server’s Casablanca day and each deadline’s effective lead time. It refreshes on entry, foreground resume, server midnight and manual retry. Administrators can edit notes and MAD amounts in a separate form that uses the existing write-version check.
+- Regular users enter the dashboard after sign-in and can open their profile and history. Verified administrators open a selected account from the account directory. The existing transactional date mutation records prior dates, preserves unchanged dates and rejects stale revisions.
+- Added the Phase 5 migration and real-Auth integration fixture under `supabase/`. Added Flutter deadline modules, translated dashboard labels, navigation wiring and focused tests under `app/`.
+
+| Check | Actual result |
+|---|---|
+| Node syntax checks for `supabase/tests/local_auth_fixture.mjs` and `supabase/tests/phase5_deadlines.mjs` | Passed. |
+| PGlite 0.6.3 in-memory PostgreSQL smoke test with synthetic Auth tables and role claims | All six migrations applied. Existing SQL invariants and fixed Casablanca timezone fixtures passed. Dashboard scope, rule defaults, Casablanca day and next midnight, date acceptance, unchanged replay, stale-write rejection, history isolation and separate administrator details writes passed. |
+| `flutter gen-l10n`, Dart format check and `flutter analyze --no-pub` | Localization generation passed. All 37 Dart files passed the format check and analysis reported no issues. |
+| `flutter test --no-pub --reporter expanded` | All 22 tests passed, including the server day and status counts, renewal entry, read retry, acknowledgment, far-future date selection and separate administrator details. |
+| `node --experimental-strip-types --test --test-reporter=dot supabase/tests/account_admin.test.mjs` | All five account handler tests passed. |
+| `flutter build apk --debug --no-pub` and Android SDK `apksigner verify --verbose` | Built `app/build/app/outputs/flutter-apk/app-debug.apk` and verified its v2 signature. SHA-256 `B151E0EBE44983DC924EFE753213B1F8FC7DAC394E58B8973F25F9D1DBE10654`. |
+
+The owner’s regular-user notes and MAD amount decision is open. The app displays those values in the regular-user deadline details. The full Supabase HTTP fixture, managed Auth integration, concurrent saves and PostgREST history paging remain unverified in Phase 5. Docker Desktop has stayed stopped pending approval for the disposable stack. Phase 5 remains the earliest incomplete phase.
 
 ## Phase 4 work log
 

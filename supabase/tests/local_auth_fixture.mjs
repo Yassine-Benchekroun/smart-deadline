@@ -75,7 +75,7 @@ export function newPassword() {
 }
 
 export function localAuthFixture(stack) {
-  assert.match(stack, /^phase[234]-verification$/, 'Expected a named disposable local stack');
+  assert.match(stack, /^phase[2345]-verification$/, 'Expected a named disposable local stack');
   const config = JSON.parse(cli(
     ['stack', 'status', '--stack', stack, '--env', '--output-format', 'json'],
     'inspect disposable local stack',

@@ -15,17 +15,27 @@ typedef CatalogBuilder = Widget Function(
   VoidCallback close,
 );
 
+typedef DashboardBuilder = Widget Function(
+  BuildContext context,
+  AccountIdentity identity, {
+  Widget? profile,
+  AccountSummary? owner,
+  VoidCallback? onClose,
+});
+
 class AuthGate extends StatefulWidget {
   const AuthGate({
     super.key,
     required this.repository,
     required this.onLanguageChanged,
     this.catalogBuilder,
+    this.dashboardBuilder,
   });
 
   final AuthRepository repository;
   final ValueChanged<String?> onLanguageChanged;
   final CatalogBuilder? catalogBuilder;
+  final DashboardBuilder? dashboardBuilder;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -42,6 +52,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   Object? _languageChange;
   var _languageRevision = 0;
   var _catalogOpen = false;
+  AccountSummary? _deadlineOwner;
   var _failed = false;
   var _checking = false;
   AuthRepository get _repository => widget.repository;
@@ -95,12 +106,14 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
       }
       setState(() {
         if (current?.userId != identity?.userId ||
+            current?.role != identity?.role ||
             identity?.status != AccountStatus.active ||
             identity?.needsPassword == true ||
             identity?.needsMfa == true) {
           _pendingLanguage = null;
           _languageChange = null;
           _catalogOpen = false;
+          _deadlineOwner = null;
         }
         if (route.identity == null &&
             !route.passwordRecovery &&
@@ -123,6 +136,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
         _pendingLanguage = null;
         _languageChange = null;
         _catalogOpen = false;
+        _deadlineOwner = null;
       });
       _applyLanguage();
     }
@@ -428,17 +442,29 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
       );
     }
     if (identity.role == AccountRole.admin) {
+      final dashboardBuilder = widget.dashboardBuilder;
+      if (_deadlineOwner case final owner? when dashboardBuilder != null) {
+        return dashboardBuilder(
+          context,
+          identity,
+          owner: owner,
+          onClose: () => setState(() => _deadlineOwner = null),
+        );
+      }
       return AdminAccountsPage(
         key: ValueKey('admin:${identity.userId}'),
         repository: _repository,
         identity: identity,
         signOut: _signOut,
         onOpenCatalog: catalogBuilder == null ? null : openCatalog,
+        onOpenDeadlines: dashboardBuilder == null
+            ? null
+            : (owner) => setState(() => _deadlineOwner = owner),
         onLanguageChanged: _saveLanguage,
         savingLanguage: _pendingLanguage != null,
       );
     }
-    return AccountPage(
+    final profile = AccountPage(
       key: ValueKey('member:${identity.userId}'),
       repository: _repository,
       identity: identity,
@@ -447,6 +473,8 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
       onLanguageChanged: _saveLanguage,
       savingLanguage: _pendingLanguage != null,
     );
+    return widget.dashboardBuilder?.call(context, identity, profile: profile) ??
+        profile;
   }
 }
 

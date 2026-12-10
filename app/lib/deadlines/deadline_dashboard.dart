@@ -1,0 +1,548 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../catalog/catalog_icons.dart';
+import '../l10n/app_localizations.dart';
+import '../l10n/l10n.dart';
+import 'deadline_detail.dart';
+import 'deadline_history.dart';
+import 'deadline_labels.dart';
+import 'deadline_models.dart';
+import 'deadline_repository.dart';
+
+class DeadlineDashboard extends StatefulWidget {
+  const DeadlineDashboard({
+    super.key,
+    required this.repository,
+    this.profile,
+    this.ownerId,
+    this.ownerLabel,
+    this.onClose,
+    this.canEdit = true,
+  });
+
+  final DeadlineRepository repository;
+  final Widget? profile;
+  final String? ownerId;
+  final String? ownerLabel;
+  final VoidCallback? onClose;
+  final bool canEdit;
+
+  @override
+  State<DeadlineDashboard> createState() => _DeadlineDashboardState();
+}
+
+class _DeadlineDashboardState extends State<DeadlineDashboard>
+    with WidgetsBindingObserver {
+  final _navigator = GlobalKey<NavigatorState>();
+  DashboardSnapshot? _snapshot;
+  ({
+    DashboardGroup group,
+    DashboardDeadline deadline,
+    DateTime today,
+    bool editing,
+  })?
+  _selection;
+  Timer? _midnight;
+  int _request = 0;
+  int _tab = 0;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_reload());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _midnight?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_reload());
+  }
+
+  Future<void> _reload() async {
+    final request = ++_request;
+    final elapsed = Stopwatch()..start();
+    _midnight?.cancel();
+    setState(() => _loading = true);
+    try {
+      final snapshot = await widget.repository.loadDashboard(
+        ownerId: widget.ownerId,
+      );
+      if (!mounted || request != _request) return;
+      setState(() {
+        _snapshot = snapshot;
+        _loading = false;
+        final selection = _selection;
+        if (selection != null &&
+            !snapshot.groups.any(
+              (group) => group.deadlines.any(
+                (deadline) => deadline.id == selection.deadline.id,
+              ),
+            )) {
+          _selection = null;
+        }
+      });
+      final nextDayAt = snapshot.nextDayAt;
+      final serverNow = snapshot.serverNow;
+      if (nextDayAt != null && serverNow != null) {
+        final delay = nextDayAt.difference(serverNow) - elapsed.elapsed;
+        _midnight = Timer(delay.isNegative ? Duration.zero : delay, () {
+          unawaited(_reload());
+        });
+      }
+    } catch (_) {
+      if (!mounted || request != _request) return;
+      setState(() {
+        _snapshot = null;
+        _selection = null;
+        _loading = false;
+      });
+    }
+  }
+
+  void _back() {
+    final navigator = _navigator.currentState;
+    if (navigator != null && navigator.canPop()) {
+      unawaited(navigator.maybePop());
+    } else if (_selection != null) {
+      setState(() => _selection = null);
+    } else if (_tab != 0) {
+      setState(() => _tab = 0);
+    } else {
+      widget.onClose?.call();
+    }
+  }
+
+  void _open(DashboardGroup group, DashboardDeadline deadline, bool editing) {
+    final today = _snapshot?.today;
+    if (today == null) return;
+    setState(
+      () => _selection = (
+        group: group,
+        deadline: deadline,
+        today: today,
+        editing: editing,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope<Object?>(
+    canPop: _selection == null && _tab == 0 && widget.onClose == null,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _back();
+    },
+    child: Navigator(
+      key: _navigator,
+      pages: [MaterialPage(child: Builder(builder: _page))],
+      onDidRemovePage: (_) {},
+    ),
+  );
+
+  Widget _page(BuildContext context) {
+    final labels = context.l10n;
+    final language = Localizations.localeOf(context).languageCode;
+    final selection = _selection;
+    if (selection != null) {
+      return DeadlineDetailScreen(
+        key: ValueKey(selection.deadline.id),
+        repository: widget.repository,
+        deadline: selection.deadline,
+        today: selection.today,
+        groupName: selection.group.nameFor(language),
+        ownerId: widget.ownerId,
+        canEdit: widget.canEdit,
+        canEditDetails: widget.ownerId != null && widget.canEdit,
+        startEditing: selection.editing,
+        onClose: _back,
+        onChanged: () {
+          if (mounted) unawaited(_reload());
+        },
+      );
+    }
+
+    return Scaffold(
+      body: switch (_tab) {
+        1 => DeadlineHistoryScreen(
+          repository: widget.repository,
+          ownerId: widget.ownerId,
+          deadlines: {
+            for (final group in _snapshot?.groups ?? <DashboardGroup>[])
+              for (final deadline in group.deadlines) deadline.id: deadline,
+          },
+          onClose: widget.onClose == null ? null : _back,
+        ),
+        2 => widget.profile!,
+        _ => _DashboardHome(
+          snapshot: _snapshot,
+          loading: _loading,
+          onReload: _reload,
+          onOpen: _open,
+          ownerLabel: widget.ownerLabel,
+          onClose: widget.onClose == null ? null : _back,
+          canEdit: widget.canEdit,
+        ),
+      },
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab,
+        onDestinationSelected: (index) => setState(() => _tab = index),
+        destinations: [
+          NavigationDestination(
+            icon: const Icon(Icons.home_outlined),
+            label: labels.dashboardHome,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.history),
+            label: labels.dashboardHistory,
+          ),
+          if (widget.profile != null)
+            NavigationDestination(
+              icon: const Icon(Icons.person_outline),
+              label: labels.dashboardProfile,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DashboardHome extends StatelessWidget {
+  const _DashboardHome({
+    required this.snapshot,
+    required this.loading,
+    required this.onReload,
+    required this.onOpen,
+    this.ownerLabel,
+    this.onClose,
+    required this.canEdit,
+  });
+
+  final DashboardSnapshot? snapshot;
+  final bool loading;
+  final Future<void> Function() onReload;
+  final void Function(DashboardGroup, DashboardDeadline, bool) onOpen;
+  final String? ownerLabel;
+  final VoidCallback? onClose;
+  final bool canEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = context.l10n;
+    final data = snapshot;
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: onClose == null ? null : BackButton(onPressed: onClose),
+        title: Text(labels.dashboardTitle),
+      ),
+      body: SafeArea(
+        child: data == null && loading
+            ? const Center(child: CircularProgressIndicator())
+            : RefreshIndicator(
+                onRefresh: onReload,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    if (ownerLabel case final owner?)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Text(
+                          owner,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                    if (loading) const LinearProgressIndicator(),
+                    if (data == null) ...[
+                      Text(labels.dashboardUnavailable),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton(
+                          onPressed: onReload,
+                          child: Text(labels.retry),
+                        ),
+                      ),
+                    ] else
+                      ..._groups(context, data),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+
+  List<Widget> _groups(BuildContext context, DashboardSnapshot data) {
+    final labels = context.l10n;
+    final language = Localizations.localeOf(context).languageCode;
+    final counts = {for (final status in DeadlineStatus.values) status: 0};
+    final attention = <({DashboardGroup group, DashboardDeadline deadline})>[];
+    for (final group in data.groups) {
+      for (final deadline in group.deadlines) {
+        final status = deadline.statusOn(data.today);
+        counts.update(status, (count) => count + 1);
+        if (status == DeadlineStatus.urgent ||
+            status == DeadlineStatus.expired) {
+          attention.add((group: group, deadline: deadline));
+        }
+      }
+    }
+    attention.sort(
+      (a, b) => a.deadline.endDate!.compareTo(b.deadline.endDate!),
+    );
+    return [
+      Card(
+        margin: const EdgeInsets.only(bottom: 16),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              _metric(
+                context,
+                labels.dashboardTotal,
+                counts.values.fold(0, (sum, count) => sum + count),
+              ),
+              for (final status in const [
+                DeadlineStatus.urgent,
+                DeadlineStatus.expired,
+                DeadlineStatus.valid,
+                DeadlineStatus.upcoming,
+                DeadlineStatus.unconfigured,
+              ])
+                _metric(
+                  context,
+                  _statusLabel(labels, status),
+                  counts[status]!,
+                  status: status,
+                ),
+            ],
+          ),
+        ),
+      ),
+      if (attention.isNotEmpty) ...[
+        Semantics(
+          header: true,
+          child: Text(
+            labels.dashboardAttention,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        for (final entry in attention.take(4))
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: _statusIcon(context, entry.deadline.statusOn(data.today)),
+            title: Text(
+              entry.deadline.nameFor(language) ?? labels.catalogNameUnavailable,
+            ),
+            subtitle: Text(
+              entry.group.nameFor(language) ?? labels.catalogNameUnavailable,
+            ),
+            onTap: () => onOpen(entry.group, entry.deadline, false),
+          ),
+        const SizedBox(height: 12),
+      ],
+      if (data.groups.isEmpty) Text(labels.dashboardEmpty),
+      for (final group in data.groups)
+        Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          child: ExpansionTile(
+            key: PageStorageKey(group.id),
+            initiallyExpanded: data.groups.length == 1,
+            leading: Icon(catalogIcon(group.icon)),
+            title: Text(
+              group.nameFor(language) ?? labels.catalogNameUnavailable,
+            ),
+            childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (group.deadlines.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(labels.dashboardNoDocuments),
+                ),
+              for (final deadline in group.deadlines)
+                _DeadlineCard(
+                  key: ValueKey(deadline.id),
+                  deadline: deadline,
+                  today: data.today,
+                  onDetails: () => onOpen(group, deadline, false),
+                  onEdit: canEdit ? () => onOpen(group, deadline, true) : null,
+                ),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  Widget _metric(
+    BuildContext context,
+    String label,
+    int count, {
+    DeadlineStatus? status,
+  }) => Chip(
+    avatar: status == null ? null : _statusIcon(context, status, size: 18),
+    label: Text(
+      '$label ${MaterialLocalizations.of(context).formatDecimal(count)}',
+    ),
+  );
+}
+
+class _DeadlineCard extends StatelessWidget {
+  const _DeadlineCard({
+    super.key,
+    required this.deadline,
+    required this.today,
+    required this.onDetails,
+    this.onEdit,
+  });
+
+  final DashboardDeadline deadline;
+  final DateTime today;
+  final VoidCallback onDetails;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = context.l10n;
+    final language = Localizations.localeOf(context).languageCode;
+    final days = deadline.remainingDays(today);
+    final status = deadline.statusOn(today);
+    return Card(
+      elevation: 0,
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(catalogIcon(deadline.icon)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    deadline.nameFor(language) ?? labels.catalogNameUnavailable,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _statusIcon(context, status, size: 18),
+                Text(_statusLabel(labels, status)),
+                if (days != null)
+                  Text(
+                    days < 0
+                        ? labels.dashboardOverdue(-days)
+                        : labels.dashboardRemaining(days),
+                  ),
+              ],
+            ),
+            if (deadline.startDate case final start?) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 16,
+                runSpacing: 4,
+                children: [
+                  _DateValue(
+                    label: labels.dashboardStart,
+                    value: formatDeadlineDate(context, start),
+                  ),
+                  _DateValue(
+                    label: labels.dashboardEnd,
+                    value: formatDeadlineDate(context, deadline.endDate!),
+                  ),
+                ],
+              ),
+            ],
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                TextButton(
+                  onPressed: onDetails,
+                  child: Text(labels.dashboardDetails),
+                ),
+                if (onEdit != null)
+                  FilledButton.tonal(
+                    onPressed: onEdit,
+                    child: Text(
+                      days == null
+                          ? labels.dashboardSetDeadline
+                          : labels.dashboardRenew,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DateValue extends StatelessWidget {
+  const _DateValue({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label),
+      Text(value, textDirection: TextDirection.ltr),
+    ],
+  );
+}
+
+String _statusLabel(AppLocalizations labels, DeadlineStatus status) =>
+    switch (status) {
+      DeadlineStatus.valid => labels.dashboardValid,
+      DeadlineStatus.upcoming => labels.dashboardUpcoming,
+      DeadlineStatus.urgent => labels.dashboardUrgent,
+      DeadlineStatus.expired => labels.dashboardExpired,
+      DeadlineStatus.unconfigured => labels.dashboardUnconfigured,
+    };
+
+Icon _statusIcon(BuildContext context, DeadlineStatus status, {double? size}) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  final (icon, color) = switch (status) {
+    DeadlineStatus.valid => (
+      Icons.check_circle_outline,
+      dark ? const Color(0xff80d9a8) : const Color(0xff236c45),
+    ),
+    DeadlineStatus.upcoming => (
+      Icons.schedule,
+      dark ? const Color(0xffffbe85) : const Color(0xff9e4807),
+    ),
+    DeadlineStatus.urgent => (
+      Icons.warning_amber_rounded,
+      dark ? const Color(0xffffaaa4) : const Color(0xffba1a1a),
+    ),
+    DeadlineStatus.expired => (
+      Icons.error_outline,
+      dark ? const Color(0xffffbebc) : const Color(0xff830d25),
+    ),
+    DeadlineStatus.unconfigured => (
+      Icons.remove_circle_outline,
+      Theme.of(context).colorScheme.onSurfaceVariant,
+    ),
+  };
+  return Icon(icon, color: color, size: size);
+}
