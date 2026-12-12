@@ -395,14 +395,25 @@ class CatalogAdminData {
     );
   }
 
-  Future<void> saveRule(ManagedCatalogItem item, CatalogRule rule) async {
+  Future<CatalogRule> globalRule() async {
+    final rows = await _rows(
+      'notification_rules',
+      'scope,lead_days,local_minute,repeat_daily,overdue_days,priority',
+      orderBy: 'scope',
+      filters: {'scope': 'global'},
+    );
+    return CatalogRule.read(rows.single);
+  }
+
+  /// Saves an override for [item], or the global default when it is null.
+  Future<void> saveRule(ManagedCatalogItem? item, CatalogRule rule) async {
     await _client
         .schema('api')
         .rpc(
           'save_notification_rule',
           params: {
-            'p_scope': item.kind.name,
-            'p_scope_id': item.id,
+            'p_scope': item?.kind.name ?? 'global',
+            'p_scope_id': item?.id,
             'p_lead_days': rule.leadDays,
             'p_local_minute': rule.localMinute,
             'p_repeat_daily': rule.daily,

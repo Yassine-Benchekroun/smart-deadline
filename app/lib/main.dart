@@ -1,10 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'admin/admin_data.dart';
 import 'app/smart_deadline_app.dart';
 import 'auth/auth_repository.dart';
 import 'auth/backend_config.dart';
 import 'auth/secure_session_store.dart';
+import 'catalog/admin/catalog_admin_data.dart';
+import 'catalog/admin/catalog_admin_forms.dart';
 import 'catalog/catalog_screen.dart';
 import 'deadlines/deadline_dashboard.dart';
 import 'deadlines/deadline_repository.dart';
@@ -39,6 +42,9 @@ Future<void> main() async {
     runApp(
       SmartDeadlineApp(
         liveUpdates: SupabaseLiveUpdates(supabase.client),
+        adminData: SupabaseAdminData(supabase.client),
+        ruleEditor: (_) =>
+            GlobalRulePage(data: CatalogAdminData(supabase.client)),
         repository: SupabaseAuthRepository(
           supabase.client,
           storage,

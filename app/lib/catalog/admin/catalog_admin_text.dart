@@ -149,6 +149,16 @@ enum CatalogText {
     'Saisissez un nombre entier valide.',
     'أدخل عددًا صحيحًا صالحًا.',
   ),
+  globalRule(
+    'Default reminder rule',
+    'Règle de rappel par défaut',
+    'قاعدة التذكير الافتراضية',
+  ),
+  globalRuleNotice(
+    'Applies to every category and deadline type without its own rule.',
+    'S’applique à chaque catégorie et type d’échéance sans règle propre.',
+    'تنطبق على كل فئة ونوع موعد ليست له قاعدة خاصة.',
+  ),
   overrideRule(
     'Reminder rule override',
     'Règle de rappel spécifique',

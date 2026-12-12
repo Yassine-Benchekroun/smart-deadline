@@ -296,6 +296,22 @@ class CatalogRulePage extends StatelessWidget {
       );
 }
 
+/// Edits the global reminder rule that every category inherits.
+class GlobalRulePage extends StatelessWidget {
+  const GlobalRulePage({super.key, required this.data});
+
+  final CatalogAdminData data;
+
+  @override
+  Widget build(BuildContext context) => CatalogPageData<CatalogRule>(
+    title: CatalogText.globalRule.of(context),
+    load: data.globalRule,
+    refreshable: false,
+    body: (_, rule, _) =>
+        _CatalogRuleForm(data: data, item: null, rule: rule, overrides: false),
+  );
+}
+
 class _CatalogRuleForm extends StatefulWidget {
   const _CatalogRuleForm({
     required this.data,
@@ -305,7 +321,9 @@ class _CatalogRuleForm extends StatefulWidget {
   });
 
   final CatalogAdminData data;
-  final ManagedCatalogItem item;
+
+  /// Null for the global default rule.
+  final ManagedCatalogItem? item;
   final CatalogRule rule;
   final bool overrides;
 
@@ -387,7 +405,7 @@ class _CatalogRuleFormState extends State<_CatalogRuleForm> {
           message: CatalogText.removeOverrideNotice.of(context),
         ) &&
         mounted) {
-      await _submit(() => widget.data.removeRule(widget.item));
+      await _submit(() => widget.data.removeRule(widget.item!));
     }
   }
 
@@ -400,7 +418,10 @@ class _CatalogRuleFormState extends State<_CatalogRuleForm> {
         padding: const EdgeInsets.all(16),
         children: [
           if (_busy) const LinearProgressIndicator(),
-          if (!widget.overrides) Text(CatalogText.inheritedRule.of(context)),
+          if (widget.item == null)
+            Text(CatalogText.globalRuleNotice.of(context))
+          else if (!widget.overrides)
+            Text(CatalogText.inheritedRule.of(context)),
           TextFormField(
             controller: _lead,
             enabled: !_busy,

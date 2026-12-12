@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../admin/admin_data.dart';
+import '../admin/admin_screens.dart';
 import '../l10n/l10n.dart';
 import '../sync/live_updates.dart';
 import 'account_screens.dart';
@@ -32,9 +34,15 @@ class AuthGate extends StatefulWidget {
     this.catalogBuilder,
     this.dashboardBuilder,
     this.liveUpdates,
+    this.adminData,
+    this.ruleEditor,
   });
 
   final AuthRepository repository;
+
+  /// Administrator read models; without them admins see accounts only.
+  final AdminData? adminData;
+  final WidgetBuilder? ruleEditor;
 
   /// Private refresh signals for the signed-in account, when configured.
   final RefreshSource? liveUpdates;
@@ -59,6 +67,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   var _languageRevision = 0;
   var _catalogOpen = false;
   AccountSummary? _deadlineOwner;
+  var _adminSection = AdminSection.overview;
   var _failed = false;
   var _checking = false;
   AuthRepository get _repository => widget.repository;
@@ -127,6 +136,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
           _languageChange = null;
           _catalogOpen = false;
           _deadlineOwner = null;
+          _adminSection = AdminSection.overview;
         }
         if (route.identity == null &&
             !route.passwordRecovery &&
@@ -482,17 +492,34 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
           onClose: () => setState(() => _deadlineOwner = null),
         );
       }
-      return AdminAccountsPage(
+      final adminData = widget.adminData;
+      final accounts = AdminAccountsPage(
         key: ValueKey('admin:${identity.userId}'),
         repository: _repository,
         identity: identity,
         signOut: _signOut,
-        onOpenCatalog: catalogBuilder == null ? null : openCatalog,
+        onOpenCatalog: catalogBuilder == null
+            ? null
+            : adminData == null
+            ? openCatalog
+            : () => setState(() => _adminSection = AdminSection.categories),
         onOpenDeadlines: dashboardBuilder == null
             ? null
             : (owner) => setState(() => _deadlineOwner = owner),
         onLanguageChanged: _saveLanguage,
         savingLanguage: _pendingLanguage != null,
+      );
+      if (adminData == null) return accounts;
+      return AdminShell(
+        key: ValueKey('admin-shell:${identity.userId}'),
+        data: adminData,
+        accounts: accounts,
+        section: _adminSection,
+        onSection: (section) => setState(() => _adminSection = section),
+        catalog: catalogBuilder == null
+            ? null
+            : (close) => catalogBuilder(context, identity, close),
+        ruleEditor: widget.ruleEditor,
       );
     }
     final profile = AccountPage(

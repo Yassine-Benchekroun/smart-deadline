@@ -215,5 +215,77 @@
         "type": "String"
       }
     }
-  }
+  },
+  "adminOverview": "Overview",
+  "adminAccounts": "Accounts",
+  "adminCategories": "Categories",
+  "adminActivity": "Activity",
+  "adminAccountsActive": "Active accounts",
+  "adminAccountsOfTotal": "{active} of {total}",
+  "@adminAccountsOfTotal": {
+    "placeholders": {
+      "active": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "adminAccountsPending": "Awaiting activation",
+  "adminAccountsDeactivated": "Deactivated",
+  "adminCategoriesPublished": "Published categories",
+  "adminDeadlinesConfigured": "Deadlines with a date",
+  "adminDeadlinesUrgent": "Urgent deadlines",
+  "adminDeadlinesExpired": "Expired deadlines",
+  "adminRemindersSent": "Reminders sent (7 days)",
+  "adminRemindersFailed": "Failed reminders (7 days)",
+  "adminRemindersUncertain": "Unconfirmed reminders (7 days)",
+  "adminRemindersWaiting": "Reminders waiting to send",
+  "adminDevices": "Phones receiving reminders",
+  "adminOverviewUnavailable": "Could not load the overview.",
+  "adminDefaultRule": "Default reminder rule",
+  "adminDefaultRuleHint": "Lead time, sending time and repetition for every category",
+  "adminProblems": "Reminder problems",
+  "adminNoProblems": "No failed or unconfirmed reminders.",
+  "adminProblemsUnavailable": "Could not load reminder problems.",
+  "adminProblemReason": "Reason: {code}",
+  "@adminProblemReason": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "adminAuditLog": "Audit log",
+  "adminNoAudit": "No recorded changes yet.",
+  "adminAuditUnavailable": "Could not load the audit log.",
+  "adminAuditBy": "{actor} · {time}",
+  "@adminAuditBy": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "adminSystemActor": "System",
+  "adminLoadMore": "Load more",
+  "auditAccountActionStarted": "Account action started",
+  "auditAccountActionCompleted": "Account action completed",
+  "auditAccountNameChanged": "Account name changed",
+  "auditAssignmentsSaved": "Category assignments changed",
+  "auditInstanceSaved": "Account category changed",
+  "auditItemRemoved": "Catalog item removed",
+  "auditTemplateSaved": "Category saved",
+  "auditTypeMoved": "Deadline type moved",
+  "auditTypeSaved": "Deadline type saved",
+  "auditDeadlineDateSaved": "Deadline date saved",
+  "auditDeadlineDetailsSaved": "Deadline notes or amount saved",
+  "auditRuleRemoved": "Reminder rule removed",
+  "auditRuleSaved": "Reminder rule saved",
+  "auditOnboardingCompleted": "Account activated",
+  "auditOwnerBootstrap": "First administrator created"
 }
