@@ -28,6 +28,7 @@ class DeadlineCalendar extends StatefulWidget {
     required this.snapshot,
     required this.loading,
     required this.view,
+    this.banner,
     required this.onReload,
     required this.onOpen,
     this.onClose,
@@ -36,6 +37,7 @@ class DeadlineCalendar extends StatefulWidget {
   final DashboardSnapshot? snapshot;
   final bool loading;
   final DeadlineCalendarView view;
+  final Widget? banner;
   final Future<void> Function() onReload;
   final void Function(DashboardGroup, DashboardDeadline) onOpen;
   final VoidCallback? onClose;
@@ -119,15 +121,18 @@ class _DeadlineCalendarState extends State<DeadlineCalendar> {
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.all(12),
-                  children: snapshot == null
-                      ? [
-                          Text(labels.dashboardUnavailable),
-                          TextButton(
-                            onPressed: widget.onReload,
-                            child: Text(labels.retry),
-                          ),
-                        ]
-                      : _calendar(snapshot),
+                  children: [
+                    ?widget.banner,
+                    ...snapshot == null
+                        ? [
+                            Text(labels.dashboardUnavailable),
+                            TextButton(
+                              onPressed: widget.onReload,
+                              child: Text(labels.retry),
+                            ),
+                          ]
+                        : _calendar(snapshot),
+                  ],
                 ),
               ),
       ),

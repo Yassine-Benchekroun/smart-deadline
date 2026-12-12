@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../deadlines/deadline_labels.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
+import '../sync/live_updates.dart';
 import 'notification_models.dart';
 import 'notification_repository.dart';
 import 'push_registration.dart';
@@ -63,7 +64,11 @@ class NotificationHistoryScreen extends StatefulWidget {
       _NotificationHistoryScreenState();
 }
 
-class _NotificationHistoryScreenState extends State<NotificationHistoryScreen> {
+class _NotificationHistoryScreenState extends State<NotificationHistoryScreen>
+    with LiveRefreshListener {
+  @override
+  void onLiveRefresh() => _reload();
+
   List<NotificationRecord> _records = const [];
   PushPermission? _permission;
   int _request = 0;

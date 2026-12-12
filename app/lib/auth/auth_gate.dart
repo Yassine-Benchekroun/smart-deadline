@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
+import '../sync/live_updates.dart';
 import 'account_screens.dart';
 import 'auth_form.dart';
 import 'auth_repository.dart';
@@ -30,9 +31,13 @@ class AuthGate extends StatefulWidget {
     required this.onLanguageChanged,
     this.catalogBuilder,
     this.dashboardBuilder,
+    this.liveUpdates,
   });
 
   final AuthRepository repository;
+
+  /// Private refresh signals for the signed-in account, when configured.
+  final RefreshSource? liveUpdates;
   final ValueChanged<String?> onLanguageChanged;
   final CatalogBuilder? catalogBuilder;
   final DashboardBuilder? dashboardBuilder;
@@ -43,6 +48,7 @@ class AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   late final StreamSubscription<void> _subscription;
+  StreamSubscription<void>? _liveSubscription;
   var _generation = 0;
   var _entry = _EntryMode.signIn;
   String? _recoveryEmail;
@@ -65,6 +71,11 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
       (_) => unawaited(_checkSession()),
       onError: (Object _) => unawaited(_checkSession()),
     );
+    // A refresh signal may mean deactivation, a role or language change, so
+    // the gate re-reads the account; open screens reload their own data.
+    _liveSubscription = widget.liveUpdates?.refreshes.listen(
+      (_) => unawaited(_checkSession()),
+    );
     unawaited(_checkSession());
   }
 
@@ -79,6 +90,8 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_subscription.cancel());
+    unawaited(_liveSubscription?.cancel());
+    widget.liveUpdates?.watch(null);
     super.dispose();
   }
 
@@ -126,6 +139,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
         _failed = false;
         _checking = false;
       });
+      _followLiveUpdates();
       _applyLanguage();
     } catch (_) {
       if (!mounted || generation != _generation) return;
@@ -138,8 +152,19 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
         _catalogOpen = false;
         _deadlineOwner = null;
       });
+      _followLiveUpdates();
       _applyLanguage();
     }
+  }
+
+  void _followLiveUpdates() {
+    final identity = _route?.identity;
+    final signedIn =
+        identity != null &&
+        identity.status == AccountStatus.active &&
+        !identity.needsPassword &&
+        !identity.needsMfa;
+    widget.liveUpdates?.watch(signedIn ? identity.userId : null);
   }
 
   void _applyLanguage() => widget.onLanguageChanged(
@@ -347,7 +372,13 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => Stack(
+  Widget build(BuildContext context) {
+    final page = _gatePage(context);
+    final live = widget.liveUpdates;
+    return live == null ? page : LiveRefresh(source: live, child: page);
+  }
+
+  Widget _gatePage(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
       ExcludeSemantics(

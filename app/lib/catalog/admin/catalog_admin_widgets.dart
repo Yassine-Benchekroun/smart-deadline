@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../sync/live_updates.dart';
 import 'catalog_admin_text.dart';
 
 Future<bool> openCatalogForm(BuildContext context, Widget page) async =>
@@ -59,13 +60,27 @@ class CatalogPageData<T extends Object> extends StatefulWidget {
   State<CatalogPageData<T>> createState() => _CatalogPageDataState<T>();
 }
 
-class _CatalogPageDataState<T extends Object>
-    extends State<CatalogPageData<T>> {
+class _CatalogPageDataState<T extends Object> extends State<CatalogPageData<T>>
+    with LiveRefreshListener {
   late Future<T> _data = widget.load();
+  T? _shown;
+  var _silent = false;
+
+  // A live change reloads quietly: the current page stays visible until the
+  // new data arrives, so an open list does not flash a spinner.
+  @override
+  void onLiveRefresh() {
+    final pending = widget.load();
+    setState(() {
+      _silent = true;
+      _data = pending;
+    });
+  }
 
   void _reload() {
     final pending = widget.load();
     setState(() {
+      _silent = false;
       _data = pending;
     });
   }
@@ -90,6 +105,10 @@ class _CatalogPageDataState<T extends Object>
       future: _data,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
+          final shown = _shown;
+          if (_silent && shown != null) {
+            return widget.body(context, shown, _reload);
+          }
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
@@ -109,7 +128,8 @@ class _CatalogPageDataState<T extends Object>
             ),
           );
         }
-        return widget.body(context, snapshot.data!, _reload);
+        final data = _shown = snapshot.data as T;
+        return widget.body(context, data, _reload);
       },
     ),
   );

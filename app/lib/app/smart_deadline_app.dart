@@ -4,6 +4,7 @@ import '../auth/auth_gate.dart';
 import '../auth/auth_repository.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
+import '../sync/live_updates.dart';
 
 class SmartDeadlineApp extends StatefulWidget {
   const SmartDeadlineApp({
@@ -12,9 +13,11 @@ class SmartDeadlineApp extends StatefulWidget {
     this.startupFailed = false,
     this.catalogBuilder,
     this.dashboardBuilder,
+    this.liveUpdates,
   });
 
   final AuthRepository? repository;
+  final RefreshSource? liveUpdates;
   final bool startupFailed;
   final CatalogBuilder? catalogBuilder;
   final DashboardBuilder? dashboardBuilder;
@@ -53,6 +56,7 @@ class _SmartDeadlineAppState extends State<SmartDeadlineApp> {
               repository: widget.repository!,
               catalogBuilder: widget.catalogBuilder,
               dashboardBuilder: widget.dashboardBuilder,
+              liveUpdates: widget.liveUpdates,
               onLanguageChanged: _setLanguage,
             ),
     );

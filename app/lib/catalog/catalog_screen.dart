@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/auth_repository.dart';
 import '../l10n/app_localizations.dart';
+import '../sync/live_updates.dart';
 import 'admin/catalog_admin_data.dart';
 import 'admin/catalog_admin_screen.dart';
 import 'catalog_icons.dart';
@@ -50,7 +51,7 @@ class RegularCatalogScreen extends StatefulWidget {
 }
 
 class _RegularCatalogScreenState extends State<RegularCatalogScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, LiveRefreshListener {
   late Future<List<CatalogInstance>> _catalog;
 
   @override
@@ -70,6 +71,9 @@ class _RegularCatalogScreenState extends State<RegularCatalogScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _refresh();
   }
+
+  @override
+  void onLiveRefresh() => _refresh();
 
   Future<void> _refresh() async {
     final pending = widget.loadCatalog();

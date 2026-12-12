@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_deadline/app/smart_deadline_app.dart';
 import 'package:smart_deadline/auth/auth_repository.dart';
+import 'package:flutter/foundation.dart';
 import 'package:smart_deadline/main.dart' as app;
+import 'package:smart_deadline/sync/live_updates.dart';
 
 void main() {
   testWidgets('launches the Smart Deadline shell', (tester) async {
@@ -29,6 +31,36 @@ void main() {
 
     final title = tester.element(find.text('Smart Deadline'));
     expect(Theme.of(title).brightness, Brightness.dark);
+  });
+
+  testWidgets('a live signal re-reads the account and stops after removal', (
+    tester,
+  ) async {
+    final repository = _FixtureRepository(
+      const SessionRoute(identity: _member),
+    );
+    final live = _LiveFixture();
+    await tester.pumpWidget(
+      SmartDeadlineApp(repository: repository, liveUpdates: live),
+    );
+    await tester.pumpAndSettle();
+    expect(live.watched, ['fixture-member']);
+
+    // An administrator deactivates the account on another device.
+    repository._route = const SessionRoute(
+      identity: AccountIdentity(
+        userId: 'fixture-member',
+        role: AccountRole.user,
+        status: AccountStatus.deactivated,
+        language: 'en',
+        needsMfa: false,
+        needsPassword: false,
+      ),
+    );
+    live.emit();
+    await tester.pumpAndSettle();
+    expect(find.text('Account unavailable'), findsOneWidget);
+    expect(live.watched.last, isNull);
   });
 
   testWidgets('an administrator must verify MFA before administration', (
@@ -313,4 +345,22 @@ class _FixtureRepository implements AuthRepository {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _LiveFixture implements RefreshSource {
+  final _controller = StreamController<void>.broadcast();
+  final watched = <String?>[];
+
+  void emit() => _controller.add(null);
+
+  @override
+  Stream<void> get refreshes => _controller.stream;
+
+  @override
+  ValueListenable<LiveState> get state => ValueNotifier(LiveState.live);
+
+  @override
+  void watch(String? userId) {
+    if (watched.isEmpty || watched.last != userId) watched.add(userId);
+  }
 }

@@ -206,5 +206,14 @@
   "notificationStateCancelled": "Cancelled",
   "notificationStateUncertain": "Sending could not be confirmed",
   "notificationStateMixed": "Sent to some devices",
-  "notificationsDeadlineUnavailable": "This deadline is no longer available."
+  "notificationsDeadlineUnavailable": "This deadline is no longer available.",
+  "syncOffline": "You're offline",
+  "syncLastUpdated": "Showing information from {time}. Changes will appear once you're back online.",
+  "@syncLastUpdated": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  }
 }

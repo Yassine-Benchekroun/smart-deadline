@@ -13,6 +13,8 @@ import 'deadline_history.dart';
 import 'deadline_labels.dart';
 import 'deadline_models.dart';
 import 'deadline_repository.dart';
+import '../sync/live_updates.dart';
+import '../sync/stale_banner.dart';
 
 enum _DashboardTab { home, calendar, notifications, history, profile }
 
@@ -45,7 +47,7 @@ class DeadlineDashboard extends StatefulWidget {
 }
 
 class _DeadlineDashboardState extends State<DeadlineDashboard>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, LiveRefreshListener {
   final _navigator = GlobalKey<NavigatorState>();
   final _calendar = DeadlineCalendarView();
   DashboardSnapshot? _snapshot;
@@ -62,6 +64,8 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
   var _tab = _DashboardTab.home;
   bool _foreground = true;
   bool _loading = true;
+  DateTime? _loadedAt;
+  bool _stale = false;
   final _pushes = ValueNotifier(0);
   final _subscriptions = <StreamSubscription<Object>>[];
   PushOpen? _pendingOpen;
@@ -158,6 +162,9 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
   }
 
   @override
+  void onLiveRefresh() => unawaited(_reload());
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
     if (_foreground) unawaited(_reload());
@@ -190,6 +197,8 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
       setState(() {
         _snapshot = snapshot;
         _loading = false;
+        _loadedAt = DateTime.now();
+        _stale = false;
         final selection = _selection;
         if (selection != null &&
             !snapshot.groups.any(
@@ -209,12 +218,19 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
           unawaited(_reload());
         });
       }
-    } catch (_) {
+    } catch (error) {
       if (!mounted || request != _request) return;
       setState(() {
+        _loading = false;
+        if (_snapshot != null && !isAccessDenial(error)) {
+          // Keep the last server copy, clearly labelled, while offline.
+          _stale = true;
+          return;
+        }
         _snapshot = null;
         _selection = null;
-        _loading = false;
+        _loadedAt = null;
+        _stale = false;
       });
     }
   }
@@ -261,6 +277,14 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
     ),
   );
 
+  Widget? get _banner => switch ((_stale, _loadedAt)) {
+    (true, final DateTime at) => StaleBanner(
+      loadedAt: at,
+      onRetry: () => unawaited(_reload()),
+    ),
+    _ => null,
+  };
+
   Widget _page(BuildContext context) {
     final labels = context.l10n;
     final language = Localizations.localeOf(context).languageCode;
@@ -289,6 +313,7 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
           snapshot: _snapshot,
           loading: _loading,
           view: _calendar,
+          banner: _banner,
           onReload: _reload,
           onOpen: (group, deadline) => _open(group, deadline, false),
           onClose: widget.onClose == null ? null : _back,
@@ -314,6 +339,7 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
         _DashboardTab.home => _DashboardHome(
           snapshot: _snapshot,
           loading: _loading,
+          banner: _banner,
           onReload: _reload,
           onOpen: _open,
           ownerLabel: widget.ownerLabel,
@@ -358,6 +384,7 @@ class _DashboardHome extends StatelessWidget {
   const _DashboardHome({
     required this.snapshot,
     required this.loading,
+    this.banner,
     required this.onReload,
     required this.onOpen,
     this.ownerLabel,
@@ -367,6 +394,7 @@ class _DashboardHome extends StatelessWidget {
 
   final DashboardSnapshot? snapshot;
   final bool loading;
+  final Widget? banner;
   final Future<void> Function() onReload;
   final void Function(DashboardGroup, DashboardDeadline, bool) onOpen;
   final String? ownerLabel;
@@ -400,6 +428,7 @@ class _DashboardHome extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),
+                    ?banner,
                     if (loading) const LinearProgressIndicator(),
                     if (data == null) ...[
                       Text(labels.dashboardUnavailable),
