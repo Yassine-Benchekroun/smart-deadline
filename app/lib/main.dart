@@ -10,6 +10,7 @@ import 'deadlines/deadline_dashboard.dart';
 import 'deadlines/deadline_repository.dart';
 import 'notifications/notification_repository.dart';
 import 'notifications/push_registration.dart';
+import 'sync/live_updates.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -37,6 +38,7 @@ Future<void> main() async {
     final push = await _pushRegistrar(config.url, notifications);
     runApp(
       SmartDeadlineApp(
+        liveUpdates: SupabaseLiveUpdates(supabase.client),
         repository: SupabaseAuthRepository(
           supabase.client,
           storage,

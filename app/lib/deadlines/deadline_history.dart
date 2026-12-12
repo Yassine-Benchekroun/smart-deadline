@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
+import '../sync/live_updates.dart';
 import 'deadline_labels.dart';
 import 'deadline_models.dart';
 import 'deadline_repository.dart';
@@ -25,7 +26,11 @@ class DeadlineHistoryScreen extends StatefulWidget {
   State<DeadlineHistoryScreen> createState() => _DeadlineHistoryScreenState();
 }
 
-class _DeadlineHistoryScreenState extends State<DeadlineHistoryScreen> {
+class _DeadlineHistoryScreenState extends State<DeadlineHistoryScreen>
+    with LiveRefreshListener {
+  @override
+  void onLiveRefresh() => _load();
+
   List<RenewalRecord> _records = const [];
   int _request = 0;
   bool _loading = true;

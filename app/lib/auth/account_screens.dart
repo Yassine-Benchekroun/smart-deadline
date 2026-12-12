@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
 import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
+import '../sync/live_updates.dart';
 import 'auth_form.dart';
 import 'auth_repository.dart';
 
@@ -229,7 +230,8 @@ class AdminAccountsPage extends StatefulWidget {
   State<AdminAccountsPage> createState() => _AdminAccountsPageState();
 }
 
-class _AdminAccountsPageState extends State<AdminAccountsPage> {
+class _AdminAccountsPageState extends State<AdminAccountsPage>
+    with LiveRefreshListener {
   final _search = TextEditingController();
   late Future<_Directory> _directory;
   var _view = _AdminView.directory;
@@ -250,6 +252,14 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  // Live changes refresh the directory only, never an open form.
+  @override
+  void onLiveRefresh() {
+    if (_view == _AdminView.directory && _pending == null) {
+      setState(() => _directory = _load());
+    }
   }
 
   Future<_Directory> _load() async {

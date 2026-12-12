@@ -164,5 +164,7 @@
   "notificationStateCancelled": "Annulé",
   "notificationStateUncertain": "Envoi non confirmé",
   "notificationStateMixed": "Envoyé à certains appareils",
-  "notificationsDeadlineUnavailable": "Cette échéance n’est plus disponible."
+  "notificationsDeadlineUnavailable": "Cette échéance n’est plus disponible.",
+  "syncOffline": "Vous êtes hors ligne",
+  "syncLastUpdated": "Informations de {time}. Les changements apparaîtront dès votre retour en ligne."
 }

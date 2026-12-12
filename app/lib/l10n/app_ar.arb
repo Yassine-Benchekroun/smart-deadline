@@ -164,5 +164,7 @@
   "notificationStateCancelled": "أُلغي",
   "notificationStateUncertain": "تعذّر تأكيد الإرسال",
   "notificationStateMixed": "أُرسل إلى بعض الأجهزة",
-  "notificationsDeadlineUnavailable": "هذا الموعد لم يعد متاحًا."
+  "notificationsDeadlineUnavailable": "هذا الموعد لم يعد متاحًا.",
+  "syncOffline": "أنت غير متصل",
+  "syncLastUpdated": "تُعرض المعلومات كما كانت في {time}. ستظهر التغييرات عند عودة الاتصال."
 }
