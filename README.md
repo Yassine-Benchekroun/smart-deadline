@@ -8,6 +8,10 @@ The repository contains the Flutter launch shell, the local Supabase configurati
 
 The online backend will use hosted Supabase. GitHub Pages is a later option for a static project page or approved APK download links. See the [deployment plan](deployment.md).
 
+## Tech stack
+
+Flutter (Dart) · Supabase (PostgreSQL, TypeScript functions) · GitHub Actions
+
 ## Local development
 
 Use Flutter 3.47.4 with Dart 3.13.3 and the Android SDK Platform 36, Build-Tools 36.0.0, NDK 28.2.13676358 and CMake 3.22.1. Use a compatible JDK such as Android Studio's bundled JDK 25. From the project root in PowerShell:
