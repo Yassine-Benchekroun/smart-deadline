@@ -137,10 +137,14 @@ abstract interface class AuthRepository {
 }
 
 class SupabaseAuthRepository implements AuthRepository {
-  SupabaseAuthRepository(this._client, this._storage);
+  SupabaseAuthRepository(this._client, this._storage, {this.beforeSignOut});
 
   final SupabaseClient _client;
   final SecureSessionStore _storage;
+
+  /// Best-effort cleanup that still needs the current session, such as
+  /// removing this device's push binding.
+  final Future<void> Function()? beforeSignOut;
   final Map<String, String> _unconfirmedRequests = {};
   int _signOutGeneration = 0;
   GoTrueClient get _auth => _client.auth;
@@ -317,6 +321,9 @@ class SupabaseAuthRepository implements AuthRepository {
   Future<void> signOut() async {
     _signOutGeneration++;
     _unconfirmedRequests.clear();
+    try {
+      if (_auth.currentSession != null) await beforeSignOut?.call();
+    } catch (_) {}
     try {
       await _auth.signOut();
     } finally {

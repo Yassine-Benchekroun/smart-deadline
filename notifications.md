@@ -44,3 +44,10 @@ Use the same Casablanca timezone source for date mutations and scheduling. Supab
 | 2037-12-09 through 12 | Arabic daily if still eligible | Independent |
 
 See [tests.md](tests.md) for handoff, fake-clock, retry and physical-device evidence gates.
+
+## Phase 7 implementation notes
+
+- The planner, gate and outcome recorder are `app_private.worker_plan`, `worker_start` and `worker_finish`, exposed to the service role as `api.notification_worker_claim`, `notification_worker_start` and `notification_worker_finish`. Each call is one short transaction with an injectable clock. Device bindings use `api.register_installation` and `api.unregister_installation` with a per-installation proof whose SHA-256 digest is stored.
+- The final gate locks the delivery, reminder, deadline (shared) and installation, revalidates eligibility and binding, records the started attempt with its exact localized payload, and commits before the FCM request. A renewal that commits first prevents the start; a renewal that commits after the start cannot recall that request, which matches the documented in-flight limitation. Phase 8 decides whether to hold the guards across the bounded HTTP request and validates lock contention.
+- Retryable provider errors (`QUOTA_EXCEEDED` with at least 60 seconds, `UNAVAILABLE`, `INTERNAL`) allow three attempts per binding generation before the local day ends. `UNREGISTERED` revokes the token only for the generation that was used. A gateway page, timeout or crash after start becomes uncertain and suppresses resend. A missing published name fails the delivery as `translation_missing` and can be repaired the same day.
+- The Flutter client still uses FCM registration tokens. firebase_messaging 17 deprecates the token calls in favour of Firebase Installation IDs; migrate the client and worker together after checking FCM's current send-target documentation.

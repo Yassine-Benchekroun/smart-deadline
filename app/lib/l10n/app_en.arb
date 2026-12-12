@@ -188,5 +188,23 @@
         "type": "int"
       }
     }
-  }
+  },
+  "notificationsTitle": "Notifications",
+  "notificationsEmpty": "No reminders have been sent yet.",
+  "notificationsUnavailable": "Could not load notifications.",
+  "notificationsLoadMore": "Load more",
+  "notificationsPushOff": "Phone reminders are off on this device.",
+  "notificationsPushOffDetail": "Turn them on to get deadline reminders in your notification panel, even when the app is closed.",
+  "notificationsTurnOn": "Turn on reminders",
+  "notificationsDenied": "Notifications are blocked for Smart Deadline. Allow them in your phone settings to receive reminders.",
+  "notificationsPushOn": "Phone reminders are on for this device.",
+  "notificationsOutdated": "Older date",
+  "notificationStatePending": "Waiting to send",
+  "notificationStateSending": "Sending",
+  "notificationStateAccepted": "Sent to your phone service",
+  "notificationStateFailed": "Not sent",
+  "notificationStateCancelled": "Cancelled",
+  "notificationStateUncertain": "Sending could not be confirmed",
+  "notificationStateMixed": "Sent to some devices",
+  "notificationsDeadlineUnavailable": "This deadline is no longer available."
 }

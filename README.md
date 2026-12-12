@@ -33,6 +33,12 @@ For an authorized development project over HTTPS, pass its publishable client se
 flutter run --dart-define=SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
 ```
 
+To receive phone reminders, also pass the development Firebase app's client identifiers. These are client values, not secrets, but keep them out of Git.
+
+```powershell
+flutter run --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_PUBLISHABLE_KEY=... --dart-define=FIREBASE_API_KEY=... --dart-define=FIREBASE_APP_ID=... --dart-define=FIREBASE_SENDER_ID=... --dart-define=FIREBASE_PROJECT_ID=...
+```
+
 The [authentication setup](deployment.md#phase-3-authentication-setup) covers invitation and recovery templates, the first administrator, and SMTP.
 
 For local Supabase, install Node 24 and start Docker Desktop. On Windows, set **Settings → Resources → Network → Port binding behavior → Localhost only** before starting Supabase. Docker Desktop can publish to all interfaces despite a bridge's loopback setting. From the project root, create the bridge once and then run the pinned CLI.

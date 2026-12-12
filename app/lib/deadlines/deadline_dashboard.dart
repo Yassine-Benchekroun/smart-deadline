@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../catalog/catalog_icons.dart';
 import '../l10n/l10n.dart';
+import '../notifications/notification_models.dart';
+import '../notifications/notification_screen.dart';
+import '../notifications/push_registration.dart';
 import 'deadline_calendar.dart';
 import 'deadline_detail.dart';
 import 'deadline_history.dart';
@@ -11,7 +14,7 @@ import 'deadline_labels.dart';
 import 'deadline_models.dart';
 import 'deadline_repository.dart';
 
-enum _DashboardTab { home, calendar, history, profile }
+enum _DashboardTab { home, calendar, notifications, history, profile }
 
 class DeadlineDashboard extends StatefulWidget {
   const DeadlineDashboard({
@@ -22,9 +25,15 @@ class DeadlineDashboard extends StatefulWidget {
     this.ownerLabel,
     this.onClose,
     this.canEdit = true,
+    this.loadNotifications,
+    this.push,
   });
 
   final DeadlineRepository repository;
+  final NotificationPageLoader? loadNotifications;
+
+  /// Present only for the signed-in account's own dashboard.
+  final PushRegistrar? push;
   final Widget? profile;
   final String? ownerId;
   final String? ownerLabel;
@@ -53,12 +62,22 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
   var _tab = _DashboardTab.home;
   bool _foreground = true;
   bool _loading = true;
+  final _pushes = ValueNotifier(0);
+  final _subscriptions = <StreamSubscription<Object>>[];
+  PushOpen? _pendingOpen;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(_reload());
+    final push = widget.push;
+    if (push != null) {
+      _subscriptions
+        ..add(push.opened.listen(_openFromPush))
+        ..add(push.foreground.listen(_showAlert));
+      unawaited(_startPush(push));
+    }
   }
 
   @override
@@ -66,7 +85,76 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
     WidgetsBinding.instance.removeObserver(this);
     _midnight?.cancel();
     _calendarRefresh?.cancel();
+    for (final subscription in _subscriptions) {
+      unawaited(subscription.cancel());
+    }
+    _pushes.dispose();
     super.dispose();
+  }
+
+  List<_DashboardTab> get _tabs => [
+    _DashboardTab.home,
+    _DashboardTab.calendar,
+    if (widget.loadNotifications != null) _DashboardTab.notifications,
+    _DashboardTab.history,
+    if (widget.profile != null) _DashboardTab.profile,
+  ];
+
+  Future<void> _startPush(PushRegistrar push) async {
+    try {
+      // Refresh the binding and token on every authenticated open.
+      await push.sync();
+    } catch (_) {}
+    try {
+      final open = await push.initialOpen();
+      if (open != null) _openFromPush(open);
+    } catch (_) {}
+  }
+
+  void _openFromPush(PushOpen open) {
+    _pendingOpen = open;
+    unawaited(_reload());
+  }
+
+  void _resolvePendingOpen(DashboardSnapshot snapshot) {
+    final open = _pendingOpen;
+    if (open == null) return;
+    _pendingOpen = null;
+    for (final group in snapshot.groups) {
+      for (final deadline in group.deadlines) {
+        if (deadline.id == open.deadlineId) {
+          _navigator.currentState?.popUntil((route) => route.isFirst);
+          _open(group, deadline, false);
+          return;
+        }
+      }
+    }
+    ScaffoldMessenger.maybeOf(context)
+      ?..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(content: Text(context.l10n.notificationsDeadlineUnavailable)),
+      );
+  }
+
+  void _showAlert(PushAlert alert) {
+    _pushes.value++;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final open = alert.open;
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(
+          [alert.title, alert.body].where((t) => t.isNotEmpty).join('\n'),
+        ),
+        persist: false,
+        duration: const Duration(seconds: 6),
+        action: open == null
+            ? null
+            : SnackBarAction(
+                label: DeadlineDetailLabel.details.of(context),
+                onPressed: () => _openFromPush(open),
+              ),
+      ),
+    );
   }
 
   @override
@@ -112,6 +200,7 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
           _selection = null;
         }
       });
+      _resolvePendingOpen(snapshot);
       final nextDayAt = snapshot.nextDayAt;
       final serverNow = snapshot.serverNow;
       if (nextDayAt != null && serverNow != null) {
@@ -213,6 +302,14 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
           },
           onClose: widget.onClose == null ? null : _back,
         ),
+        _DashboardTab.notifications => NotificationHistoryScreen(
+          load: widget.loadNotifications!,
+          ownerId: widget.ownerId,
+          registrar: widget.push,
+          refresh: _pushes,
+          onOpen: (id) => _openFromPush(PushOpen(id)),
+          onClose: widget.onClose == null ? null : _back,
+        ),
         _DashboardTab.profile => widget.profile!,
         _DashboardTab.home => _DashboardHome(
           snapshot: _snapshot,
@@ -225,27 +322,32 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
         ),
       },
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab.index,
-        onDestinationSelected: (index) =>
-            _selectTab(_DashboardTab.values[index]),
+        selectedIndex: _tabs.indexOf(_tab),
+        onDestinationSelected: (index) => _selectTab(_tabs[index]),
         destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            label: labels.dashboardHome,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.calendar_month_outlined),
-            label: labels.calendarTitle,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.history),
-            label: labels.dashboardHistory,
-          ),
-          if (widget.profile != null)
-            NavigationDestination(
-              icon: const Icon(Icons.person_outline),
-              label: labels.dashboardProfile,
-            ),
+          for (final tab in _tabs)
+            switch (tab) {
+              _DashboardTab.home => NavigationDestination(
+                icon: const Icon(Icons.home_outlined),
+                label: labels.dashboardHome,
+              ),
+              _DashboardTab.calendar => NavigationDestination(
+                icon: const Icon(Icons.calendar_month_outlined),
+                label: labels.calendarTitle,
+              ),
+              _DashboardTab.notifications => NavigationDestination(
+                icon: const Icon(Icons.notifications_outlined),
+                label: labels.notificationsTitle,
+              ),
+              _DashboardTab.history => NavigationDestination(
+                icon: const Icon(Icons.history),
+                label: labels.dashboardHistory,
+              ),
+              _DashboardTab.profile => NavigationDestination(
+                icon: const Icon(Icons.person_outline),
+                label: labels.dashboardProfile,
+              ),
+            },
         ],
       ),
     );
