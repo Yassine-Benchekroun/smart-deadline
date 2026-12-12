@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { createNotificationWorker } from '../functions/notification-worker/handler.ts';
 import { denied, localAuthFixture, success } from './local_auth_fixture.mjs';
 
 let fixture;
@@ -252,6 +253,54 @@ try {
   assert.equal(adminView.filter(({ state }) => state === 'accepted').length, 4);
   assert.deepEqual(adminView.map(({ locale }) => locale).sort(), ['en', 'en', 'fr', 'fr']);
   pass('notification history keeps each localized payload, is owner scoped and visible to the administrator');
+
+  // The Edge worker handler runs against the real local API with a stand-in Google endpoint.
+  const dave = await createUser('phase7-dave');
+  success(await rpc(dave.token, 'complete_onboarding', { p_language: 'fr' }), 'Onboard Dave');
+  success(await adminCall('set_category_assignments', {
+    p_template_id: car, p_user_ids: [rawId(dave)], p_all: false, p_active: true, p_preview: false,
+  }), 'Assign Dave');
+  const today = sql("select app_private.casablanca_date(clock_timestamp())::text as today;", { readOnly: true })[0].today;
+  const soon = new Date(`${today}T00:00:00Z`);
+  soon.setUTCDate(soon.getUTCDate() + 2);
+  success(await rule('type', insurance, { p_local_minute: 0 }), 'Insurance reminders start at midnight');
+  await setEnd(dave, (await slots(dave))[insurance], soon.toISOString().slice(0, 10));
+  await register(dave, 'dave', 'fcm-dave-1');
+  const { generateKeyPairSync } = await import('node:crypto');
+  const pem = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' });
+  const pushed = [];
+  const run = createNotificationWorker({
+    url: fixture.origin.href,
+    serviceKey,
+    workerSecret: 's'.repeat(40),
+    serviceAccount: { project_id: 'local-test', client_email: 'worker@local.test', private_key: pem },
+    fetch: async (input, init) => {
+      const url = new URL(String(input));
+      if (url.hostname === 'oauth2.googleapis.com') {
+        return Response.json({ access_token: 'local-google-token', expires_in: 3600 });
+      }
+      if (url.hostname === 'fcm.googleapis.com') {
+        pushed.push(JSON.parse(init.body).message);
+        return Response.json({ name: `projects/local-test/messages/${pushed.length}` });
+      }
+      assert.equal(url.origin, fixture.origin.origin, 'Worker must only call the local API');
+      return fetch(input, init);
+    },
+  });
+  const invoke = () => run(new Request('http://local.test/functions/v1/notification-worker', {
+    method: 'POST', headers: { authorization: `Bearer ${'s'.repeat(40)}` },
+  }));
+  const summary = await (await invoke()).json();
+  assert.equal(summary.accepted, 1, JSON.stringify(summary));
+  assert.equal(pushed.length, 1);
+  assert.equal(pushed[0].token, 'fcm-dave-1');
+  assert.equal(pushed[0].notification.body, `Assurance automobile (Voiture) expire dans 2 jours, le ${
+    soon.toISOString().slice(0, 10).split('-').reverse().join('/')}.`);
+  assert.equal(pushed[0].android.notification.channel_id, 'deadline_reminders');
+  assert.equal((await (await invoke()).json()).claimed, 0);
+  const daveHistory = success(await rpc(dave.token, 'notification_history_page', {}), 'Dave history');
+  assert.equal(daveHistory[0].state, 'accepted');
+  pass('the Edge worker handler claims due work from the real API, sends one push and records acceptance');
 
   // Logout removes the binding.
   assert.equal(success(await rpc(carol.token, 'unregister_installation', {
