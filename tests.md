@@ -103,6 +103,14 @@ Apply all migrations to the disposable local Supabase stack named `phase5-verifi
 
 From `app/`, run `flutter test --no-pub test/deadline_calendar_test.dart` and the full Flutter suite. The tests cover date boundaries, overflow, returning from the existing details and renewal flow, combined filters, Arabic RTL and timed refresh. Verify the same flow on an owner-authorized Android device when hosted test accounts are ready.
 
+## Phase 7 notification checks
+
+Apply all migrations to the disposable local stack named `phase7-verification` (Supabase CLI native runtime, loopback only). After `supabase db reset --stack phase7-verification --no-seed`, run the SQL invariants, then the Phase 3 suite first, then the Phase 2, 4, 5 and 7 suites with `SMART_DEADLINE_TEST_STACK=phase7-verification`. Run `node --experimental-strip-types supabase/tests/phase7_notifications.mjs` for the reminder engine. It uses the injected worker clock for the mandatory A/B fixture (Arabic and French recipients, renewal before the second send, a language change, 2037 restart), lead and time, one-shot and bounded overdue rules, priority, provider retry and unregistered tokens, uncertain handoffs, concurrent claims, history scope and logout. It also runs the Edge worker handler against the real local API with a stand-in Google endpoint.
+
+Run `node --experimental-strip-types --test supabase/tests/notification_worker.test.mjs` for the worker's secret check, RS256 assertion, FCM message shape and provider-outcome mapping. Type-check the Edge entry points with `deno check --no-config supabase/functions/notification-worker/index.ts`. From `app/`, `flutter test` covers the Notifications tab, permission prompt, device registration, token refresh, logout cleanup, push tap routing and foreground alerts.
+
+Hosted scheduler, real FCM delivery and physical-device behavior (background, terminated, force-stop, denied permission, Arabic rendering) remain owner-gated device checks.
+
 ## Mandatory integration fixture (fake clock)
 A and B have same end date 2029-12-12 and separate records. A Arabic, B French. Rule X=3, 10:00 Morocco time, daily, no overdue. At Dec 9 10:00 each gets correct language and 3-day text. On Dec 10 before 10:00 A saves 2037-12-12. Assert start 2029-12-10, new revision, old history, calendar event moved, old pending jobs invalidated. B unchanged. Dec 10 B gets French 2-day alert only; A none. B selects English after send. Dec 11 and 12 B gets English tomorrow/today; A none. Dec 13 neither eligible by default. Advance to Dec 9 2037 and confirm A new window begins if unchanged. Also run variants with save failure, after-10:00 renewal, overlapping worker, timezone transition and admin changing dates. See notifications.md.
 

@@ -15,13 +15,34 @@ The owner’s public GitHub source repository is [Smart Deadline](https://github
 | 4 — Categories and translations | Complete. Catalog and localization passed local database and Flutter verification. |
 | 5 — Dashboard and deadlines | Complete. Flutter and local Supabase verified dashboard, renewal, separate details and history. |
 | 6 — Calendar | Complete. Flutter verification passed for all views, filters, overflow, renewal moves and Arabic RTL. Physical-device check pending. |
-| 7 — Notification engine | Not started |
+| 7 — Notification engine | Complete locally. Planner, dispatch protocol, FCM worker and app registration passed local and fake-clock verification. Hosted scheduler and a physical test push are pending owner setup. |
 | 8 — Renewal/notification integration | Not started |
 | 9 — Administration and Realtime | Not started |
 | 10 — Testing/security | Not started |
 | 11 — Deployment/APK | Not started |
 
 Phase 0 produced the planning documents. Phase 1 adds the launch shell and local tooling. Feature tests and the application security audit are later-phase work.
+
+## Phase 7 work log
+
+Work continued from Codex's tree by Claude in a separate copy of the project. The owner's original folder was left unchanged.
+
+- Added `supabase/migrations/20261212180000_phase7_notifications.sql`. It adds proof-protected device registration and logout, a Casablanca-time reminder planner (daily D−X through D, one-shot per revision, bounded overdue days, same-day catch-up, no backfill, first occurrence for repeated wall times and the next valid instant for skipped ones), fan-out to each current installation, a fenced claim/start/finish protocol with leases and `SKIP LOCKED`, provider outcomes with retry, token revocation and uncertain handoffs, localized English, French and Arabic payloads with Arabic plural forms, and an owner-scoped `api.notification_history_page`.
+- Added the `notification-worker` Edge Function. It authenticates the Cron caller with a constant-time secret check, gets a Google OAuth token with an RS256 service-account assertion before claiming work, sends FCM HTTP v1 messages with a stable Android tag, TTL capped at the end of the Casablanca day, the `deadline_reminders` channel and minimal route data, and records each outcome. Added `supabase/snippets/schedule_notification_worker.sql` for the hosted one-minute Cron job.
+- Added the Flutter Notifications tab (history with state, outdated-date label and tap-to-open), a contextual permission prompt, secure installation identity, registration on every authenticated open, token refresh, unregister and token deletion before sign-out, foreground alerts and push-tap routing that refetches the deadline under current access. Firebase is optional and configured with `--dart-define` values. Android declares `POST_NOTIFICATIONS` and creates a localized high-importance reminder channel. Added `firebase_core 5.2.0` and `firebase_messaging 17.1.0`.
+- Updated the notification, test, deployment and README documents. Widened the shared Auth fixture to accept stacks named up to `phase9-verification`.
+
+| Check | Actual result |
+|---|---|
+| `supabase db reset --stack phase7-verification --no-seed` (Supabase CLI 3.4.0 native runtime, PostgreSQL 17.12, loopback only) | All seven migrations applied to a clean database. |
+| `supabase db query --file supabase/tests/phase2_invariants.sql` and `supabase db advisors --type all --level warn --fail-on warn` | Invariants passed, including Casablanca dates and the rule that `api` functions are not security definer. Advisors reported no issues. |
+| Phase 3 (portable), Phase 2, Phase 4 and Phase 5 suites against `phase7-verification` | 10, 14, 7 and 6 groups passed. |
+| `node --experimental-strip-types supabase/tests/phase7_notifications.mjs` | All 11 groups passed: device proof and scope, the A/B fake-clock fixture through 2037, rule lead/one-shot/overdue/priority, retry and unregistered tokens, released keys for a rebound device, uncertain handoff without resend, concurrent disjoint claims, history scope and payloads, the Edge handler against the real local API, and logout. |
+| `node --experimental-strip-types --test supabase/tests/notification_worker.test.mjs supabase/tests/account_admin.test.mjs` | 12 tests passed. |
+| Deno 2.9.6 `deno check --no-config` on both Edge entry points | Passed. |
+| `flutter gen-l10n`, Dart format, `flutter analyze --no-pub`, `flutter test --no-pub` | Passed. All 31 Flutter tests passed. |
+
+Not verified here: the debug APK build (no Android SDK in this workspace), the Supabase gateway route for the function, hosted Cron, real FCM delivery and physical-device behavior. The Android build needs a run of `flutter build apk --debug` on a machine with the SDK. Owner actions are in [deployment.md](deployment.md#phase-7-notification-setup). The next incomplete phase is Phase 8 — Renewal/notification integration.
 
 ## Phase 6 work log
 

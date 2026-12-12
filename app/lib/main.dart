@@ -8,6 +8,8 @@ import 'auth/secure_session_store.dart';
 import 'catalog/catalog_screen.dart';
 import 'deadlines/deadline_dashboard.dart';
 import 'deadlines/deadline_repository.dart';
+import 'notifications/notification_repository.dart';
+import 'notifications/push_registration.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,9 +33,15 @@ Future<void> main() async {
       debug: false,
     );
     final deadlines = DeadlineRepository(supabase.client);
+    final notifications = NotificationRepository(supabase.client);
+    final push = await _pushRegistrar(config.url, notifications);
     runApp(
       SmartDeadlineApp(
-        repository: SupabaseAuthRepository(supabase.client, storage),
+        repository: SupabaseAuthRepository(
+          supabase.client,
+          storage,
+          beforeSignOut: push?.signOut,
+        ),
         catalogBuilder: (context, identity, close) => CatalogScreen(
           client: supabase.client,
           identity: identity,
@@ -50,10 +58,31 @@ Future<void> main() async {
               ownerLabel: owner?.name ?? owner?.email,
               onClose: onClose,
               canEdit: owner == null || owner.status == AccountStatus.active,
+              loadNotifications: notifications.loadPage,
+              push: owner == null ? push : null,
             ),
       ),
     );
   } catch (_) {
     runApp(const SmartDeadlineApp(startupFailed: true));
+  }
+}
+
+/// Push is optional: without Firebase settings the app still works and shows
+/// notification history, but this device receives no phone reminders.
+Future<PushRegistrar?> _pushRegistrar(
+  Uri project,
+  NotificationRepository notifications,
+) async {
+  final firebase = FirebaseConfig.fromEnvironment();
+  if (firebase == null) return null;
+  try {
+    return PushRegistrar(
+      platform: await FirebasePushPlatform.initialize(firebase),
+      store: SecureInstallationStore(project),
+      api: RepositoryInstallationApi(notifications),
+    );
+  } catch (_) {
+    return null;
   }
 }
