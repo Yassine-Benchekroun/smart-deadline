@@ -43,6 +43,13 @@ The Android app runs on the user's device and connects to an owner-controlled ho
 4. Enable `pg_cron` and `pg_net`, then run `supabase/snippets/schedule_notification_worker.sql` in the SQL editor with the real project URL and the same worker secret typed only there. It schedules a UTC one-minute call; Postgres computes Casablanca dates and times.
 5. Verify: an unauthenticated call returns 401, a call with the secret returns a JSON summary, and a test account with a deadline inside its window receives one reminder per local day in its saved language on a real phone. Check **Integrations → Cron** run history and the function logs.
 
+## Phase 9 live updates and administration setup
+
+1. Apply `20261212200000_phase9_realtime.sql` and `20261212210000_phase9_admin.sql` after the Phase 8 migration. The first grants the application owner role permission to publish refresh signals and adds the RLS policies on `realtime.messages`; it must run as `postgres`, as the migration runner does.
+2. In **Realtime → Settings**, turn **Allow public access** off so that only private channels are accepted. The app subscribes only to its own `user:<account id>` topic. [Realtime settings](https://supabase.com/docs/guides/realtime/settings) · [Realtime authorization](https://supabase.com/docs/guides/realtime/authorization)
+3. Verify with two test accounts and one administrator on two devices: a category rename, an assignment, a rule change and a renewal appear on the other device within a few seconds without pulling to refresh; deactivating an account sends that device back to the "Account unavailable" screen; airplane mode shows the offline banner with the last update time.
+4. Realtime traffic counts towards the plan's message quota. Each committed change sends one empty message per affected account and per active administrator.
+
 ## Cost and operating constraints reviewed 2026-12-02
 
 - Supabase Free lists two active projects, an inactivity pause after a week, 500 MB database capacity, 5 GB egress and 500,000 Edge Function invocations in its comparison table. A per-minute tick makes up to 44,640 worker invocations in a 31-day month per always-running project. Account for all environments, history, Cron run logs, database capacity and Realtime traffic. Monitor quotas and retention. Treat Free as a pilot option and verify pause behavior on the intended project. If that behavior is incompatible with required uptime, record the available options and obtain owner approval before proceeding. [Supabase pricing](https://supabase.com/pricing) · [Edge runtime limits](https://supabase.com/docs/guides/functions/limits)
