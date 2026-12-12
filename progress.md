@@ -16,12 +16,24 @@ The owner’s public GitHub source repository is [Smart Deadline](https://github
 | 5 — Dashboard and deadlines | Complete. Flutter and local Supabase verified dashboard, renewal, separate details and history. |
 | 6 — Calendar | Complete. Flutter verification passed for all views, filters, overflow, renewal moves and Arabic RTL. Physical-device check pending. |
 | 7 — Notification engine | Complete locally. Planner, dispatch protocol, FCM worker and app registration passed local and fake-clock verification. Hosted scheduler and a physical test push are pending owner setup. |
-| 8 — Renewal/notification integration | Not started |
+| 8 — Renewal/notification integration | Complete locally. Mandatory 2029→2037 fixture, stale revisions, rule changes and renewal/dispatch race tests passed against the local database. |
 | 9 — Administration and Realtime | Not started |
 | 10 — Testing/security | Not started |
 | 11 — Deployment/APK | Not started |
 
 Phase 0 produced the planning documents. Phase 1 adds the launch shell and local tooling. Feature tests and the application security audit are later-phase work.
+
+## Phase 8 work log
+
+Work continued in the separate copy of the project. The owner's original folder was left unchanged.
+
+- Added `supabase/migrations/20261212190000_phase8_integration.sql`. It replaces `app_private.worker_start` so the final gate locks in the documented order: profile (share), deadline (share), installation (share), then delivery and reminder (update). It finds the rows without locks first, then rechecks state, fence and revision after locking. Renewal, rule and account changes lock the deadline first, so the two sides cannot wait on each other in reverse order.
+- Added `supabase/tests/phase8_integration.mjs` (10 groups). It uses `psql` sessions with open transactions to force both race orders and a fake clock for renewal on 2029-12-10. Covered: repeated and skipped wall times; the mandatory renewal (start 2029-12-10, new revision, history kept, B unaffected); rejected and unchanged saves; a queued delivery for a renewed revision; rule changes on the same day; renewal after the daily send; renewal waiting for an open start gate; a start waiting for an open renewal and being refused; assignment revocation between claim and start; and a contention run with concurrent workers and renewals (no deadlocks, one accepted reminder per deadline and device).
+- Recorded the residual in-flight window and lock behavior in [notifications.md](notifications.md#phase-8-integration-notes) and the commands in [tests.md](tests.md#phase-8-integration-checks).
+
+Checks run on 2026-12-12 after `supabase db reset --stack phase7-verification --no-seed`: SQL invariants passed; `supabase db advisors` reported no issues; Phase 3 (10 groups), Phase 2 (14), Phase 4 (7), Phase 5 (6), Phase 7 (11) and Phase 8 (10) passed with `SMART_DEADLINE_TEST_STACK=phase7-verification`; the worker and account-admin node tests passed (12).
+
+Not verified here: hosted Cron timing, real FCM latency and physical devices. The next incomplete phase is Phase 9 — Administration and Realtime.
 
 ## Phase 7 work log
 
