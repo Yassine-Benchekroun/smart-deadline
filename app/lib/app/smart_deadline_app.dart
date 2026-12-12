@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../admin/admin_data.dart';
 import '../auth/auth_gate.dart';
 import '../auth/auth_repository.dart';
 import '../l10n/app_localizations.dart';
@@ -14,10 +15,14 @@ class SmartDeadlineApp extends StatefulWidget {
     this.catalogBuilder,
     this.dashboardBuilder,
     this.liveUpdates,
+    this.adminData,
+    this.ruleEditor,
   });
 
   final AuthRepository? repository;
   final RefreshSource? liveUpdates;
+  final AdminData? adminData;
+  final WidgetBuilder? ruleEditor;
   final bool startupFailed;
   final CatalogBuilder? catalogBuilder;
   final DashboardBuilder? dashboardBuilder;
@@ -57,6 +62,8 @@ class _SmartDeadlineAppState extends State<SmartDeadlineApp> {
               catalogBuilder: widget.catalogBuilder,
               dashboardBuilder: widget.dashboardBuilder,
               liveUpdates: widget.liveUpdates,
+              adminData: widget.adminData,
+              ruleEditor: widget.ruleEditor,
               onLanguageChanged: _setLanguage,
             ),
     );

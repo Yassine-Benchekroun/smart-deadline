@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_deadline/admin/admin_data.dart';
 import 'package:smart_deadline/app/smart_deadline_app.dart';
 import 'package:smart_deadline/auth/auth_repository.dart';
 import 'package:flutter/foundation.dart';
@@ -61,6 +62,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Account unavailable'), findsOneWidget);
     expect(live.watched.last, isNull);
+  });
+
+  testWidgets('a verified administrator lands on the overview', (tester) async {
+    final repository = _FixtureRepository(const SessionRoute(identity: _admin));
+    await tester.pumpWidget(
+      SmartDeadlineApp(repository: repository, adminData: _AdminFixture()),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Active accounts'), findsOneWidget);
+    await tester.tap(find.text('Accounts'));
+    await tester.pumpAndSettle();
+    expect(find.text('Account administration'), findsOneWidget);
   });
 
   testWidgets('an administrator must verify MFA before administration', (
@@ -363,4 +376,16 @@ class _LiveFixture implements RefreshSource {
   void watch(String? userId) {
     if (watched.isEmpty || watched.last != userId) watched.add(userId);
   }
+}
+
+class _AdminFixture implements AdminData {
+  @override
+  Future<AdminOverview> overview() async =>
+      AdminOverview.fromJson(const {'users_total': 2, 'users_active': 2});
+
+  @override
+  Future<List<ReminderProblem>> problems({DateTime? before}) async => [];
+
+  @override
+  Future<List<AuditEntry>> audit({AuditEntry? after}) async => [];
 }
