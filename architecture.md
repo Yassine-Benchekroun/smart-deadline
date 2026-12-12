@@ -89,7 +89,7 @@ Priority [Normal]       [Save]
 
 Valid, upcoming, urgent, expired and unconfigured are mutually exclusive. Expired is fewer than 0 days (dark red), urgent is 0 through the effective lead (red), upcoming is the next 7 days (orange), and valid is beyond that (green). Unconfigured is grey. Pair color with text and icons. Put urgent and expired items first. The calendar uses the active expiry day with main-category, type and status filters. Keep old dates in history and label event cells and overflow for screen readers.
 
-Show the saved start date after server acknowledgment. On a version conflict, refresh and let the user reapply the chosen date. Include loading, empty, offline, denied and retry states. The details screen can display optional MAD amount and notes. The Phase 0 proposal keeps editing those fields in a separate details action for regular users. See [progress.md](progress.md). Admin previews the affected accounts and confirms destructive actions. Mirror layout and directional icons in Arabic, preserve readable mixed-direction dates, and verify TalkBack, large text, and light and dark themes.
+Show the saved start date after server acknowledgment. On a version conflict, refresh and let the user reapply the chosen date. Include loading, empty, offline, denied and retry states. The owner approved a separate details action where regular users edit optional notes and MAD amounts for their own deadlines. Setup and renewal accept the end date. Admin previews the affected accounts and confirms destructive actions. Mirror layout and directional icons in Arabic, preserve readable mixed-direction dates, and verify TalkBack, large text, and light and dark themes.
 
 ## Data flow
 

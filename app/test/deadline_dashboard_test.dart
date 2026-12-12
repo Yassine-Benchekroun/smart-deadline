@@ -7,44 +7,66 @@ import 'package:smart_deadline/deadlines/deadline_repository.dart';
 import 'package:smart_deadline/l10n/app_localizations.dart';
 
 void main() {
-  testWidgets('dashboard uses the server day and opens date-only renewal', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(740, 1100));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final repository = _Repository();
-    await tester.pumpWidget(_app(repository));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'regular dashboard keeps the details editor separate from renewal',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(740, 1100));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final repository = _Repository();
+      await tester.pumpWidget(_app(repository));
+      await tester.pumpAndSettle();
 
-    for (final count in [
-      'Total 5',
-      'Urgent 1',
-      'Expired 1',
-      'Valid 1',
-      'Upcoming 1',
-      'Unconfigured 1',
-    ]) {
-      expect(find.text(count), findsOneWidget);
-    }
-    expect(find.text('Needs attention'), findsOneWidget);
-    final due = find.byKey(const ValueKey('due'));
-    expect(
-      find.descendant(of: due, matching: find.text('Due today')),
-      findsOneWidget,
-    );
-    await tester.tap(find.descendant(of: due, matching: find.text('Renew')));
-    await tester.pumpAndSettle();
+      for (final count in [
+        'Total 5',
+        'Urgent 1',
+        'Expired 1',
+        'Valid 1',
+        'Upcoming 1',
+        'Unconfigured 1',
+      ]) {
+        expect(find.text(count), findsOneWidget);
+      }
+      expect(find.text('Needs attention'), findsOneWidget);
+      final due = find.byKey(const ValueKey('due'));
+      expect(
+        find.descendant(of: due, matching: find.text('Due today')),
+        findsOneWidget,
+      );
+      await tester.tap(find.descendant(of: due, matching: find.text('Renew')));
+      await tester.pumpAndSettle();
 
-    final detail = tester.widget<DeadlineDetailScreen>(
-      find.byType(DeadlineDetailScreen),
-    );
-    expect(detail.startEditing, isTrue);
-    expect(detail.today, DateTime.utc(2029, 12, 10));
-    expect(repository.writeAttempts, 0);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.text('Total 5'), findsOneWidget);
-  });
+      final detail = tester.widget<DeadlineDetailScreen>(
+        find.byType(DeadlineDetailScreen),
+      );
+      expect(detail.startEditing, isTrue);
+      expect(detail.today, DateTime.utc(2029, 12, 10));
+      expect(find.text('Choose an end date'), findsOneWidget);
+      expect(find.text('Edit notes and amount'), findsNothing);
+      expect(find.byType(TextFormField), findsNothing);
+      expect(repository.writeAttempts, 0);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Total 5'), findsOneWidget);
+
+      await tester.tap(
+        find.descendant(of: due, matching: find.text('Details')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(OutlinedButton, 'Edit notes and amount'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextFormField, 'Notes'), findsOneWidget);
+      expect(
+        find.widgetWithText(TextFormField, 'Amount (MAD)'),
+        findsOneWidget,
+      );
+      expect(find.text('Choose an end date'), findsNothing);
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(repository.writeAttempts, 0);
+    },
+  );
 
   testWidgets('dashboard retries a failed read without exposing diagnostics', (
     tester,

@@ -133,16 +133,23 @@ try {
   assert.equal((await snapshot(alice.token)).groups[0].types[0].end_date, '2099-12-12');
   pass('date-only writes use Casablanca acceptance, reject past dates and keep other accounts independent');
 
-  const details = success(await adminCall('update_deadline_details', {
-    p_deadline_id: aSlot.deadline_id, p_expected_version: configured.write_version,
-    p_amount_mad: '123.40', p_notes: 'Synthetic invoice',
-  }), 'Save administrative detail fields separately');
+  const saveDetails = (token, version, notes) => rpc(token, 'update_deadline_details', {
+    p_deadline_id: aSlot.deadline_id, p_expected_version: version,
+    p_amount_mad: '123.40', p_notes: notes,
+  });
+  denied(await saveDetails(bob.token, configured.write_version, 'Cross-account edit'), '42501');
+  const details = success(await saveDetails(alice.token, configured.write_version, 'Synthetic invoice'),
+    'Save owner detail fields separately');
   assert.equal(details.date_revision, configured.date_revision);
   assert.equal(details.start_date, configured.start_date);
+  assert.equal(details.end_date, configured.end_date);
+  assert.equal(details.write_version, configured.write_version + 1);
+  denied(await saveDetails(alice.token, configured.write_version, 'Stale edit'), '40001');
   const detailProjection = (await snapshot(alice.token)).groups[0].types[0];
   assert.equal(detailProjection.amount_mad, '123.40');
   assert.equal(detailProjection.notes, 'Synthetic invoice');
   assert.equal(detailProjection.write_version, details.write_version);
+  assert.deepEqual(success(await rows(alice.token, 'renewal_history'), 'Read history after a details-only edit'), []);
 
   const race = await Promise.all([
     dateSave(alice.token, aSlot, 1, '2099-12-14'),

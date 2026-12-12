@@ -1,6 +1,8 @@
 # Project progress
 
-Updated 2026-12-10.
+Updated 2026-12-12.
+
+The owner’s public GitHub source repository is [Smart Deadline](https://github.com/Yassine-Benchekroun/smart-deadline).
 
 ## Current state
 
@@ -11,7 +13,7 @@ Updated 2026-12-10.
 | 2 — Database and RLS | Complete. Fresh migrations, database invariants and 14 direct API test groups passed. |
 | 3 — Authentication | Complete. Managed Auth, session security and account lifecycle passed local integration. Hosted verification is pending owner setup. |
 | 4 — Categories and translations | Complete. Catalog and localization passed local database and Flutter verification. |
-| 5 — Dashboard and deadlines | In progress. Dashboard, date-only renewal and history are implemented. Regular-user notes and amount need the owner’s decision. |
+| 5 — Dashboard and deadlines | Complete. Flutter and local Supabase verified dashboard, renewal, separate details and history. |
 | 6 — Calendar | Not started |
 | 7 — Notification engine | Not started |
 | 8 — Renewal/notification integration | Not started |
@@ -23,20 +25,24 @@ Phase 0 produced the planning documents. Phase 1 adds the launch shell and local
 
 ## Phase 5 work log
 
-- Added the dashboard endpoint and Flutter dashboard, details, date-only setup and renewal, and paginated renewal history. The dashboard uses the server’s Casablanca day and each deadline’s effective lead time. It refreshes on entry, foreground resume, server midnight and manual retry. Administrators can edit notes and MAD amounts in a separate form that uses the existing write-version check.
+- Added the dashboard endpoint and Flutter dashboard, details, date-only setup and renewal, and paginated renewal history. The dashboard uses the server’s Casablanca day and each deadline’s effective lead time. It refreshes on entry, foreground resume, server midnight and manual retry. The owner approved a separate notes and MAD amount form for regular users on their own deadlines. The form uses the existing write-version check and is also available to verified administrators on active accounts.
 - Regular users enter the dashboard after sign-in and can open their profile and history. Verified administrators open a selected account from the account directory. The existing transactional date mutation records prior dates, preserves unchanged dates and rejects stale revisions.
 - Added the Phase 5 migration and real-Auth integration fixture under `supabase/`. Added Flutter deadline modules, translated dashboard labels, navigation wiring and focused tests under `app/`.
 
 | Check | Actual result |
 |---|---|
 | Node syntax checks for `supabase/tests/local_auth_fixture.mjs` and `supabase/tests/phase5_deadlines.mjs` | Passed. |
+| `supabase migration up --stack phase5-verification` and `supabase migration list --stack phase5-verification` | Applied the Phase 5 migration over Phase 4 and matched all six versions. The migration resets the application role before the CLI writes its migration history. |
+| `node supabase/tests/phase5_deadlines.mjs` | All six API groups passed against GoTrue and PostgREST. Verified owner and administrator scope, exact MAD values and separate edits, Casablanca acceptance dates, concurrent renewals, replay, immutable history paging and revocation. |
+| Phase 2–4 regression scripts against `phase5-verification` | Fourteen Phase 2 API, ten Phase 3 managed Auth groups using the portable handler, and seven Phase 4 catalog groups passed. |
+| `supabase db query --stack phase5-verification --file supabase/tests/phase2_invariants.sql` and `supabase db advisors --stack phase5-verification --type all --level warn --fail-on warn` | SQL invariants passed. Security and performance advisors reported no issues. |
 | PGlite 0.6.3 in-memory PostgreSQL smoke test with synthetic Auth tables and role claims | All six migrations applied. Existing SQL invariants and fixed Casablanca timezone fixtures passed. Dashboard scope, rule defaults, Casablanca day and next midnight, date acceptance, unchanged replay, stale-write rejection, history isolation and separate administrator details writes passed. |
 | `flutter gen-l10n`, Dart format check and `flutter analyze --no-pub` | Localization generation passed. All 37 Dart files passed the format check and analysis reported no issues. |
-| `flutter test --no-pub --reporter expanded` | All 22 tests passed, including the server day and status counts, renewal entry, read retry, acknowledgment, far-future date selection and separate administrator details. |
+| `flutter test --no-pub --reporter compact` | All 22 tests passed after enabling regular-user editing. The suite verifies that quick renewal offers the end date and the regular user opens the notes and amount editor from Details. |
 | `node --experimental-strip-types --test --test-reporter=dot supabase/tests/account_admin.test.mjs` | All five account handler tests passed. |
-| `flutter build apk --debug --no-pub` and Android SDK `apksigner verify --verbose` | Built `app/build/app/outputs/flutter-apk/app-debug.apk` and verified its v2 signature. SHA-256 `B151E0EBE44983DC924EFE753213B1F8FC7DAC394E58B8973F25F9D1DBE10654`. |
+| `flutter build apk --debug --no-pub` and Android SDK `apksigner verify --verbose` | Built `app/build/app/outputs/flutter-apk/app-debug.apk` and verified its v2 signature. SHA-256 `5A22267E58234DFB6C4AB1AC7E55B3A284E07887EEBB117A5D71874900CBFB28`. |
 
-The owner’s regular-user notes and MAD amount decision is open. The app displays those values in the regular-user deadline details. The full Supabase HTTP fixture, managed Auth integration, concurrent saves and PostgREST history paging remain unverified in Phase 5. Docker Desktop has stayed stopped pending approval for the disposable stack. Phase 5 remains the earliest incomplete phase.
+The disposable test container and bridge were removed. Docker Desktop returned to its stopped state. Hosted Supabase and physical Android checks remain pending on an owner-authorized development project and test device. The next incomplete phase is Phase 6 — Calendar.
 
 ## Phase 4 work log
 
@@ -56,8 +62,6 @@ The owner’s regular-user notes and MAD amount decision is open. The app displa
 | `flutter build apk --debug --no-pub` and Android SDK `apksigner verify --verbose` | Built `app/build/app/outputs/flutter-apk/app-debug.apk` and verified its v2 signature. SHA-256 `17628F73037F44787ED33F61DAC769353A7DBDD9D3215957AFBBEA725AC3A559`. |
 
 The disposable test container and bridge were removed and Docker Desktop returned to its stopped state. The hosted catalog and physical Android RTL checks remain pending. On the owner-authorized development project, apply the catalog migration, assign starter templates to test accounts and check all three languages on a phone. See [deployment.md](deployment.md). Realtime catalog refresh is in Phase 9.
-
-The next incomplete phase is Phase 5 — Dashboard and deadlines. Confirm the separate notes and amount workflow before implementing it.
 
 ## Phase 3 work log
 
@@ -147,12 +151,9 @@ For a Windows development stack directly accessible from the host, configure Doc
 
 ## Open decisions and owner actions
 
-- **Source ownership.** Provide the owner-controlled private GitHub repository URL and authorize remote setup when ready. Confirm the proposed permanent Android application ID before Firebase registration or release signing.
-- **Phase 5.** R10 lists optional notes/amount in quick renewal, while AGENTS limits regular-user configure/renew input to a new end date. Proposed interpretation shows optional details as context and keeps editing them in a separate details action. Confirm this before implementing the affected screen.
+- **App identity.** Confirm the proposed permanent Android application ID before Firebase registration or release signing.
 - **Before hosted Auth and push tests.** Identify the intended development Supabase and Firebase projects, choose the SMTP sender, designate the first admin, provide protected setup access and arrange a real Android device. Confirm the one-shot/overdue policy before Phase 7 if adjustments are needed. Verify project timezone and device behavior directly.
 - **Before real personal data or release.** Confirm regions, retention, privacy and applicable Moroccan filing/transfer steps. Confirm acceptable hosting uptime and current Android verification requirements. Keep ownership and recovery of the release signing identity and explicitly approve any production deployment or spending. See [deployment.md](deployment.md).
-
-Phase 3, authentication, is the next incomplete phase.
 
 ## Workflow registration
 

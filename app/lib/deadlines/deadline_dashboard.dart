@@ -161,7 +161,7 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
         groupName: selection.group.nameFor(language),
         ownerId: widget.ownerId,
         canEdit: widget.canEdit,
-        canEditDetails: widget.ownerId != null && widget.canEdit,
+        canEditDetails: widget.canEdit,
         startEditing: selection.editing,
         onClose: _back,
         onChanged: () {

@@ -82,3 +82,5 @@ $$;
 
 revoke all on function api.dashboard_snapshot(uuid) from public, anon, authenticated, service_role;
 grant execute on function api.dashboard_snapshot(uuid) to authenticated;
+
+reset role;
