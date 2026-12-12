@@ -3,13 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../catalog/catalog_icons.dart';
-import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
+import 'deadline_calendar.dart';
 import 'deadline_detail.dart';
 import 'deadline_history.dart';
 import 'deadline_labels.dart';
 import 'deadline_models.dart';
 import 'deadline_repository.dart';
+
+enum _DashboardTab { home, calendar, history, profile }
 
 class DeadlineDashboard extends StatefulWidget {
   const DeadlineDashboard({
@@ -36,6 +38,7 @@ class DeadlineDashboard extends StatefulWidget {
 class _DeadlineDashboardState extends State<DeadlineDashboard>
     with WidgetsBindingObserver {
   final _navigator = GlobalKey<NavigatorState>();
+  final _calendar = DeadlineCalendarView();
   DashboardSnapshot? _snapshot;
   ({
     DashboardGroup group,
@@ -45,8 +48,10 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
   })?
   _selection;
   Timer? _midnight;
+  Timer? _calendarRefresh;
   int _request = 0;
-  int _tab = 0;
+  var _tab = _DashboardTab.home;
+  bool _foreground = true;
   bool _loading = true;
 
   @override
@@ -60,12 +65,28 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _midnight?.cancel();
+    _calendarRefresh?.cancel();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_reload());
+    _foreground = state == AppLifecycleState.resumed;
+    if (_foreground) unawaited(_reload());
+  }
+
+  void _selectTab(_DashboardTab tab) {
+    if (_tab == tab) return;
+    _calendarRefresh?.cancel();
+    setState(() => _tab = tab);
+    if (tab == _DashboardTab.calendar) {
+      unawaited(_reload());
+      _calendarRefresh = Timer.periodic(const Duration(seconds: 60), (_) {
+        if (_foreground && _selection == null && !_loading) {
+          unawaited(_reload());
+        }
+      });
+    }
   }
 
   Future<void> _reload() async {
@@ -115,8 +136,8 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
       unawaited(navigator.maybePop());
     } else if (_selection != null) {
       setState(() => _selection = null);
-    } else if (_tab != 0) {
-      setState(() => _tab = 0);
+    } else if (_tab != _DashboardTab.home) {
+      _selectTab(_DashboardTab.home);
     } else {
       widget.onClose?.call();
     }
@@ -137,7 +158,10 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
 
   @override
   Widget build(BuildContext context) => PopScope<Object?>(
-    canPop: _selection == null && _tab == 0 && widget.onClose == null,
+    canPop:
+        _selection == null &&
+        _tab == _DashboardTab.home &&
+        widget.onClose == null,
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop) _back();
     },
@@ -172,7 +196,15 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
 
     return Scaffold(
       body: switch (_tab) {
-        1 => DeadlineHistoryScreen(
+        _DashboardTab.calendar => DeadlineCalendar(
+          snapshot: _snapshot,
+          loading: _loading,
+          view: _calendar,
+          onReload: _reload,
+          onOpen: (group, deadline) => _open(group, deadline, false),
+          onClose: widget.onClose == null ? null : _back,
+        ),
+        _DashboardTab.history => DeadlineHistoryScreen(
           repository: widget.repository,
           ownerId: widget.ownerId,
           deadlines: {
@@ -181,8 +213,8 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
           },
           onClose: widget.onClose == null ? null : _back,
         ),
-        2 => widget.profile!,
-        _ => _DashboardHome(
+        _DashboardTab.profile => widget.profile!,
+        _DashboardTab.home => _DashboardHome(
           snapshot: _snapshot,
           loading: _loading,
           onReload: _reload,
@@ -193,12 +225,17 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
         ),
       },
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (index) => setState(() => _tab = index),
+        selectedIndex: _tab.index,
+        onDestinationSelected: (index) =>
+            _selectTab(_DashboardTab.values[index]),
         destinations: [
           NavigationDestination(
             icon: const Icon(Icons.home_outlined),
             label: labels.dashboardHome,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.calendar_month_outlined),
+            label: labels.calendarTitle,
           ),
           NavigationDestination(
             icon: const Icon(Icons.history),
@@ -321,7 +358,7 @@ class _DashboardHome extends StatelessWidget {
               ])
                 _metric(
                   context,
-                  _statusLabel(labels, status),
+                  deadlineStatusLabel(labels, status),
                   counts[status]!,
                   status: status,
                 ),
@@ -340,7 +377,10 @@ class _DashboardHome extends StatelessWidget {
         for (final entry in attention.take(4))
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: _statusIcon(context, entry.deadline.statusOn(data.today)),
+            leading: deadlineStatusIcon(
+              context,
+              entry.deadline.statusOn(data.today),
+            ),
             title: Text(
               entry.deadline.nameFor(language) ?? labels.catalogNameUnavailable,
             ),
@@ -390,7 +430,9 @@ class _DashboardHome extends StatelessWidget {
     int count, {
     DeadlineStatus? status,
   }) => Chip(
-    avatar: status == null ? null : _statusIcon(context, status, size: 18),
+    avatar: status == null
+        ? null
+        : deadlineStatusIcon(context, status, size: 18),
     label: Text(
       '$label ${MaterialLocalizations.of(context).formatDecimal(count)}',
     ),
@@ -443,8 +485,8 @@ class _DeadlineCard extends StatelessWidget {
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _statusIcon(context, status, size: 18),
-                Text(_statusLabel(labels, status)),
+                deadlineStatusIcon(context, status, size: 18),
+                Text(deadlineStatusLabel(labels, status)),
                 if (days != null)
                   Text(
                     days < 0
@@ -509,40 +551,4 @@ class _DateValue extends StatelessWidget {
       Text(value, textDirection: TextDirection.ltr),
     ],
   );
-}
-
-String _statusLabel(AppLocalizations labels, DeadlineStatus status) =>
-    switch (status) {
-      DeadlineStatus.valid => labels.dashboardValid,
-      DeadlineStatus.upcoming => labels.dashboardUpcoming,
-      DeadlineStatus.urgent => labels.dashboardUrgent,
-      DeadlineStatus.expired => labels.dashboardExpired,
-      DeadlineStatus.unconfigured => labels.dashboardUnconfigured,
-    };
-
-Icon _statusIcon(BuildContext context, DeadlineStatus status, {double? size}) {
-  final dark = Theme.of(context).brightness == Brightness.dark;
-  final (icon, color) = switch (status) {
-    DeadlineStatus.valid => (
-      Icons.check_circle_outline,
-      dark ? const Color(0xff80d9a8) : const Color(0xff236c45),
-    ),
-    DeadlineStatus.upcoming => (
-      Icons.schedule,
-      dark ? const Color(0xffffbe85) : const Color(0xff9e4807),
-    ),
-    DeadlineStatus.urgent => (
-      Icons.warning_amber_rounded,
-      dark ? const Color(0xffffaaa4) : const Color(0xffba1a1a),
-    ),
-    DeadlineStatus.expired => (
-      Icons.error_outline,
-      dark ? const Color(0xffffbebc) : const Color(0xff830d25),
-    ),
-    DeadlineStatus.unconfigured => (
-      Icons.remove_circle_outline,
-      Theme.of(context).colorScheme.onSurfaceVariant,
-    ),
-  };
-  return Icon(icon, color: color, size: size);
 }

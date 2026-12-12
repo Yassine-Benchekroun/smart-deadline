@@ -14,7 +14,7 @@ The owner’s public GitHub source repository is [Smart Deadline](https://github
 | 3 — Authentication | Complete. Managed Auth, session security and account lifecycle passed local integration. Hosted verification is pending owner setup. |
 | 4 — Categories and translations | Complete. Catalog and localization passed local database and Flutter verification. |
 | 5 — Dashboard and deadlines | Complete. Flutter and local Supabase verified dashboard, renewal, separate details and history. |
-| 6 — Calendar | Not started |
+| 6 — Calendar | Complete. Flutter verification passed for all views, filters, overflow, renewal moves and Arabic RTL. Physical-device check pending. |
 | 7 — Notification engine | Not started |
 | 8 — Renewal/notification integration | Not started |
 | 9 — Administration and Realtime | Not started |
@@ -22,6 +22,19 @@ The owner’s public GitHub source repository is [Smart Deadline](https://github
 | 11 — Deployment/APK | Not started |
 
 Phase 0 produced the planning documents. Phase 1 adds the launch shell and local tooling. Feature tests and the application security audit are later-phase work.
+
+## Phase 6 work log
+
+- Added the calendar tab (`app/lib/deadlines/deadline_calendar.dart`, `calendar_dates.dart`) with day, week, month and year views, previous/next, Today, direct month/year jump, and combined category, type and status filters. It shares the authorized dashboard snapshot, uses the server's Casablanca date for Today, shows each active end date (including expired ones when browsing past dates), collapses overflow beyond two events into a "+N" link to the day view, and opens the authorized details. It refreshes on entry, resume, after a save and every 60 seconds while visible. Old dates stay in renewal history only.
+- Each calendar event now shows its status icon and colour, and screen readers announce the deadline name with its status, so status does not depend on colour alone (R11). The day agenda shows the same icon and status label. The status helpers moved from the dashboard to `deadline_labels.dart` for reuse.
+- Added calendar translations in English, French and Arabic and the calendar widget and date tests in `app/test/deadline_calendar_test.dart`.
+
+| Check | Actual result |
+|---|---|
+| `flutter pub get --enforce-lockfile`, `flutter gen-l10n`, Dart format check and `flutter analyze --no-pub` (Flutter 3.47.4, Linux copy of the app) | Lockfile resolved, generated localization matched the committed files, all 40 Dart files passed the format check and analysis reported no issues. |
+| `flutter test --no-pub --reporter compact` | All 26 tests passed, including calendar grid bounds through year 9999, overflow and renewal moves, Arabic RTL mirroring with automatic refresh, combined filters, and status announcements on event cells. |
+
+The debug APK was not rebuilt in this session because the verification copy had no Android SDK. Rebuild with `flutter build apk --debug --no-pub` from `app/`. Physical Android, TalkBack and large-text checks remain pending on a test device. The next incomplete phase is Phase 7 — Notification engine.
 
 ## Phase 5 work log
 

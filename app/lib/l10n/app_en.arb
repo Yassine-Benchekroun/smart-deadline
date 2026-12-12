@@ -154,5 +154,39 @@
         "type": "int"
       }
     }
+  },
+  "calendarTitle": "Calendar",
+  "calendarDay": "Day",
+  "calendarWeek": "Week",
+  "calendarMonth": "Month",
+  "calendarYear": "Year",
+  "calendarToday": "Today",
+  "calendarPrevious": "Previous period",
+  "calendarNext": "Next period",
+  "calendarJump": "Choose month and year",
+  "calendarGo": "Go to date",
+  "calendarInvalidYear": "Enter a year from 1 to 9999.",
+  "calendarFilters": "Filters",
+  "calendarCategory": "Category",
+  "calendarType": "Deadline type",
+  "calendarStatus": "Status",
+  "calendarAll": "All",
+  "calendarAttention": "Urgent or expired",
+  "calendarEmpty": "No deadlines match this period.",
+  "calendarEventCount": "{count, plural, =0 {No deadlines} one {1 deadline} other {{count} deadlines}}",
+  "calendarMore": "{count, plural, one {Show 1 more deadline} other {Show {count} more deadlines}}",
+  "@calendarEventCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@calendarMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }
