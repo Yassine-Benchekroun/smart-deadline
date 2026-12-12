@@ -30,6 +30,7 @@ Phase 1 launch smoke tests are under `app/test/`. The feature and release cases 
 | UI-02 | Renew button then cancel | No dates/reminders changed |
 | CAL-01 | Daily/weekly/month/year views and navigation | Correct event cells; Today and filters work |
 | CAL-02 | Multiple events on one date, renewal | Overflow works; old active event removed and new added |
+| CAL-03 | Combine category, type and status filters, browse in Arabic, and update a deadline while the calendar is visible | Matching events in RTL order refresh within the visible calendar refresh interval |
 | LANG-01 | English/French/Arabic UI, locale persisted | Immediate change; correct RTL; restored on another device |
 | LANG-02 | Same deadline for users with different locale | Correct individualized notification text |
 | LANG-03 | Locale or published translation changes before next send | Latest language/names; timing unchanged |
@@ -97,6 +98,10 @@ From `app/`, run `flutter analyze` and `flutter test`. The catalog widgets verif
 ## Phase 5 dashboard and deadline checks
 
 Apply all migrations to the disposable local Supabase stack named `phase5-verification`. Run `node supabase/tests/phase5_deadlines.mjs` inside its isolated project directory. Set `SMART_DEADLINE_TEST_STACK=phase5-verification` for the earlier Phase 2–4 API suites. Run the Phase 3 suite before fixtures that create an administrator. The Phase 5 fixture checks the authoritative date and lead, account scope and MFA, changed and unchanged dates, concurrency, history paging and revocation. Use the Flutter tests to check status boundaries, localized date-only renewal, server acknowledgment and separate detail editing.
+
+## Phase 6 calendar checks
+
+From `app/`, run `flutter test --no-pub test/deadline_calendar_test.dart` and the full Flutter suite. The tests cover date boundaries, overflow, returning from the existing details and renewal flow, combined filters, Arabic RTL and timed refresh. Verify the same flow on an owner-authorized Android device when hosted test accounts are ready.
 
 ## Mandatory integration fixture (fake clock)
 A and B have same end date 2029-12-12 and separate records. A Arabic, B French. Rule X=3, 10:00 Morocco time, daily, no overdue. At Dec 9 10:00 each gets correct language and 3-day text. On Dec 10 before 10:00 A saves 2037-12-12. Assert start 2029-12-10, new revision, old history, calendar event moved, old pending jobs invalidated. B unchanged. Dec 10 B gets French 2-day alert only; A none. B selects English after send. Dec 11 and 12 B gets English tomorrow/today; A none. Dec 13 neither eligible by default. Advance to Dec 9 2037 and confirm A new window begins if unchanged. Also run variants with save failure, after-10:00 renewal, overlapping worker, timezone transition and admin changing dates. See notifications.md.

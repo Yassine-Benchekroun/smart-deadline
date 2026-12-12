@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../l10n/app_localizations.dart';
+import 'deadline_models.dart';
+
 enum DeadlineDetailLabel {
   details('Deadline details', 'Détails de l’échéance', 'تفاصيل الموعد'),
   startDate(
@@ -139,3 +142,43 @@ String formatDeadlineAmount(BuildContext context, String amount) =>
       symbol: 'MAD',
       decimalDigits: 2,
     ).format(num.parse(amount));
+
+String deadlineStatusLabel(AppLocalizations labels, DeadlineStatus status) =>
+    switch (status) {
+      DeadlineStatus.valid => labels.dashboardValid,
+      DeadlineStatus.upcoming => labels.dashboardUpcoming,
+      DeadlineStatus.urgent => labels.dashboardUrgent,
+      DeadlineStatus.expired => labels.dashboardExpired,
+      DeadlineStatus.unconfigured => labels.dashboardUnconfigured,
+    };
+
+Icon deadlineStatusIcon(
+  BuildContext context,
+  DeadlineStatus status, {
+  double? size,
+}) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  final (icon, color) = switch (status) {
+    DeadlineStatus.valid => (
+      Icons.check_circle_outline,
+      dark ? const Color(0xff80d9a8) : const Color(0xff236c45),
+    ),
+    DeadlineStatus.upcoming => (
+      Icons.schedule,
+      dark ? const Color(0xffffbe85) : const Color(0xff9e4807),
+    ),
+    DeadlineStatus.urgent => (
+      Icons.warning_amber_rounded,
+      dark ? const Color(0xffffaaa4) : const Color(0xffba1a1a),
+    ),
+    DeadlineStatus.expired => (
+      Icons.error_outline,
+      dark ? const Color(0xffffbebc) : const Color(0xff830d25),
+    ),
+    DeadlineStatus.unconfigured => (
+      Icons.remove_circle_outline,
+      Theme.of(context).colorScheme.onSurfaceVariant,
+    ),
+  };
+  return Icon(icon, color: color, size: size);
+}
