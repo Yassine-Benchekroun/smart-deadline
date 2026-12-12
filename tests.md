@@ -115,6 +115,14 @@ Hosted scheduler, real FCM delivery and physical-device behavior (background, te
 
 After the Phase 7 sequence on the same reset stack, run `node --experimental-strip-types supabase/tests/phase8_integration.mjs` with `SMART_DEADLINE_TEST_STACK=phase7-verification`. It needs `psql` on the PATH; it holds open transactions to force both orders of the renewal and start-gate race. It covers repeated and skipped wall times, the mandatory 2029-12-10 renewal, rejected and unchanged saves, stale queued deliveries, same-day rule changes, renewal after the daily send, assignment revocation between claim and start, and a concurrent worker and renewal stress run that must finish without deadlocks.
 
+## Phase 9 live update and administration checks
+
+On the same reset stack, after the Phase 8 suite, run `node supabase/tests/phase9_realtime.mjs` and `node supabase/tests/phase9_admin.mjs` with `SMART_DEADLINE_TEST_STACK=phase7-verification`. The Realtime suite speaks the Phoenix protocol to the local Realtime server: accounts join only their own private topic, anonymous and cross-account joins are refused, a forged client broadcast is not delivered, a catalog rename, deadline save, assignment and rule change signal exactly the affected accounts and administrators with no data, a rejected write sends nothing, and a deactivated account is signalled, refused on refetch and cannot rejoin. The administration suite checks access (regular user, unverified admin, anonymous), overview counts against the server date and rules, the reminder-problem list without message text or tokens, and audit paging.
+
+From `app/`, `flutter test` adds `live_updates_test.dart` (coalescing, rejoin refresh, fallback refresh, live dashboard reload, offline banner, refused-read discard), `admin_test.dart` (overview, activity, audit paging and details, default rule entry, Arabic RTL) and gate tests for live account re-reads and the administrator landing page.
+
+Not covered locally: hosted Realtime with the public-access switch off, Realtime quota use, and two physical devices on a real network.
+
 ## Mandatory integration fixture (fake clock)
 A and B have same end date 2029-12-12 and separate records. A Arabic, B French. Rule X=3, 10:00 Morocco time, daily, no overdue. At Dec 9 10:00 each gets correct language and 3-day text. On Dec 10 before 10:00 A saves 2037-12-12. Assert start 2029-12-10, new revision, old history, calendar event moved, old pending jobs invalidated. B unchanged. Dec 10 B gets French 2-day alert only; A none. B selects English after send. Dec 11 and 12 B gets English tomorrow/today; A none. Dec 13 neither eligible by default. Advance to Dec 9 2037 and confirm A new window begins if unchanged. Also run variants with save failure, after-10:00 renewal, overlapping worker, timezone transition and admin changing dates. See notifications.md.
 

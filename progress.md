@@ -17,11 +17,24 @@ The owner’s public GitHub source repository is [Smart Deadline](https://github
 | 6 — Calendar | Complete. Flutter verification passed for all views, filters, overflow, renewal moves and Arabic RTL. Physical-device check pending. |
 | 7 — Notification engine | Complete locally. Planner, dispatch protocol, FCM worker and app registration passed local and fake-clock verification. Hosted scheduler and a physical test push are pending owner setup. |
 | 8 — Renewal/notification integration | Complete locally. Mandatory 2029→2037 fixture, stale revisions, rule changes and renewal/dispatch race tests passed against the local database. |
-| 9 — Administration and Realtime | Not started |
+| 9 — Administration and Realtime | Complete locally. Private refresh signals, live app updates, offline state, admin overview, activity, audit log and default rule passed local Realtime, database and Flutter verification. Hosted Realtime and two-device checks are pending owner setup. |
 | 10 — Testing/security | Not started |
 | 11 — Deployment/APK | Not started |
 
 Phase 0 produced the planning documents. Phase 1 adds the launch shell and local tooling. Feature tests and the application security audit are later-phase work.
+
+## Phase 9 work log
+
+Work continued in the separate copy of the project. The owner's original folder was left unchanged.
+
+- Added `supabase/migrations/20261212200000_phase9_realtime.sql`: statement-level triggers send empty `refresh` broadcasts to `user:<id>` for each affected account and every active administrator; RLS on `realtime.messages` lets accounts read only their own topic and lets only the application owner publish.
+- Added `supabase/migrations/20261212210000_phase9_admin.sql`: `api.admin_overview`, `api.admin_reminder_problems` and `api.audit_log_page`, invoker wrappers over MFA-checked `app_private` functions.
+- Flutter: `lib/sync/` (live updates, coalescing, reconnect and fallback refresh, offline banner), `lib/admin/` (administrator shell with overview, accounts, categories and activity), a global reminder rule editor, and live reloads in the gate, dashboard, calendar, histories, notifications, catalog and account list. 47 new strings in English, French and Arabic.
+- Details in [architecture.md](architecture.md#phase-9-live-updates-and-administration), setup in [deployment.md](deployment.md#phase-9-live-updates-and-administration-setup), commands in [tests.md](tests.md#phase-9-live-update-and-administration-checks).
+
+Checks run on 2026-12-12 after `supabase db reset --stack phase7-verification --no-seed`: SQL invariants passed; advisors reported no issues; Phase 3 (10 groups), Phase 2 (14), Phase 4 (7), Phase 5 (6), Phase 7 (11), Phase 8 (10), Phase 9 Realtime (8) and Phase 9 administration (4) passed; worker and account-admin node tests passed (12). From `app/`: `flutter gen-l10n`, `dart format`, `flutter analyze` (no issues) and `flutter test` (40 passed).
+
+Not verified here: hosted Realtime, Realtime quota, two physical devices and the APK build. The next incomplete phase is Phase 10 — Testing/security, which needs a test device and owner-authorized hosted resources.
 
 ## Phase 8 work log
 
