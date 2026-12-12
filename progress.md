@@ -18,10 +18,21 @@ The owner’s public GitHub source repository is [Smart Deadline](https://github
 | 7 — Notification engine | Complete locally. Planner, dispatch protocol, FCM worker and app registration passed local and fake-clock verification. Hosted scheduler and a physical test push are pending owner setup. |
 | 8 — Renewal/notification integration | Complete locally. Mandatory 2029→2037 fixture, stale revisions, rule changes and renewal/dispatch race tests passed against the local database. |
 | 9 — Administration and Realtime | Complete locally. Private refresh signals, live app updates, offline state, admin overview, activity, audit log and default rule passed local Realtime, database and Flutter verification. Hosted Realtime and two-device checks are pending owner setup. |
-| 10 — Testing/security | Not started |
+| 10 — Testing/security | In progress. Local regression, database security checks, secret scan and automated accessibility checks passed. Physical-device acceptance and hosted checks need the owner's test resources. |
 | 11 — Deployment/APK | Not started |
 
 Phase 0 produced the planning documents. Phase 1 adds the launch shell and local tooling. Feature tests and the application security audit are later-phase work.
+
+## Phase 10 work log (local part)
+
+Done on 2026-12-12 in the separate copy:
+
+- Full local regression on a fresh reset: SQL invariants, advisors (no issues), backend suites for Phases 2–9 (80 groups), worker and account-admin node tests (12), and `flutter test` (51 passed) with `flutter analyze` clean.
+- Database security checks against the reset database: every `app_private` table has RLS; no `api` function is SECURITY DEFINER; every definer function pins `search_path`; `anon` has no table or function privileges in `api` or `app_private`; `authenticated` has no direct write grants on `app_private` tables; every definer function callable by `authenticated` checks the caller (directly or through `begin_catalog_write` / `write_deadline_date`, covered by the Phase 2 and 4 denial tests). Realtime topics are per-account and clients cannot publish (Phase 9 suite).
+- Secret scan of the whole Git history: no private keys, service or secret keys, Google API keys or signed JWTs; no `.env`, `google-services.json`, keystore or service-account files are tracked. Android has `allowBackup=false` with data-extraction rules.
+- Added `app/test/accessibility_test.dart`: Android tap-target, labelled tap-target and text-contrast guidelines on the dashboard and admin overview in English and Arabic, light and dark; no overflow at 200% text in English, French and Arabic.
+
+Still needed for the Phase 10 exit: TalkBack and physical-device acceptance (background, terminated, force-stop, permission denied, reconnect, Arabic rendering, two devices), hosted permission parity, Realtime with public access off, real FCM, and the debug APK build on a machine with the Android SDK.
 
 ## Phase 9 work log
 
