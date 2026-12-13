@@ -190,6 +190,10 @@
     }
   },
   "notificationsTitle": "Notifications",
+  "notificationsNavLabel": "Alerts",
+  "@notificationsNavLabel": {
+    "description": "Short bottom-bar label for the notifications tab; keep it to one short word so it fits on one line."
+  },
   "notificationsEmpty": "No reminders have been sent yet.",
   "notificationsUnavailable": "Could not load notifications.",
   "notificationsLoadMore": "Load more",

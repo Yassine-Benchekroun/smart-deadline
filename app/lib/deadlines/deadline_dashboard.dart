@@ -400,7 +400,8 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
               ),
               _DashboardTab.notifications => NavigationDestination(
                 icon: const Icon(Icons.notifications_outlined),
-                label: labels.notificationsTitle,
+                label: labels.notificationsNavLabel,
+                tooltip: labels.notificationsTitle,
               ),
               _DashboardTab.history => NavigationDestination(
                 icon: const Icon(Icons.history),

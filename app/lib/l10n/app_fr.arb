@@ -148,6 +148,7 @@
   "calendarEventCount": "{count, plural, =0 {Aucune échéance} one {1 échéance} other {{count} échéances}}",
   "calendarMore": "{count, plural, one {Afficher 1 échéance de plus} other {Afficher {count} échéances de plus}}",
   "notificationsTitle": "Notifications",
+  "notificationsNavLabel": "Alertes",
   "notificationsEmpty": "Aucun rappel n’a encore été envoyé.",
   "notificationsUnavailable": "Impossible de charger les notifications.",
   "notificationsLoadMore": "Afficher plus",
