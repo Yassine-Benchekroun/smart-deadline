@@ -30,6 +30,15 @@ Phase 0 produced the planning documents. Phase 1 adds the launch shell and local
 - Added `tool/publish-update.ps1` and `.bat` to bump the version, build and publish a release. `app/build-settings.json` is ignored by Git.
 - Verification: `flutter analyze --no-pub` clean; `flutter test --no-pub` all passed, including 11 new update tests. Not verified here: `flutter build apk` (no Android SDK in this workspace; CI runs it), the PowerShell script (no Windows) and a real install on a phone.
 
+## Security hardening: encryption and secrets (2026-12-13)
+
+- Secret audit: regex scan of every commit in Git history and of the local working copy for Supabase secret/legacy JWT keys, Google API keys, private keys, GitHub/AWS/Slack tokens, `.env`, keystore and service-account files. No secret found. Deployed Edge Functions read every key from environment secrets; the Cron job reads its URL and worker secret from Vault (no literal values in `cron.job`).
+- `20261213150000_phase10_notes_encryption.sql`: AES-256 encryption of deadline and renewal notes with a Vault-held key generated in the database; `api` views and the two mutations decrypt for authorized callers, so the app is unchanged. Applied to the hosted project on 2026-12-13 (no notes existed yet). Checked: round-trip with accented and Arabic text, a new random salt per value, trigger encrypts inserts, `authenticated` cannot call the key or seal functions.
+- `20261213150100_phase10_pg_net_schema.sql`: moved `pg_net` out of `public` (advisor 0014). Applied; Cron runs continue to succeed.
+- Added `.github/workflows/secret-scan.yml` (Gitleaks, digest-pinned) and an Encryption section in [security.md](security.md).
+- Remaining advisor notes: "RLS enabled, no policy" on three `app_private` tables is intentional (deny all, server-only). Leaked-password protection needs a paid Supabase plan, so it stays off under the 0 MAD budget.
+- Not run here: the local Supabase regression suites (`supabase/tests/*.mjs`) need the Docker stack.
+
 ## Phase 10 work log (local part)
 
 Done on 2026-12-12 in the separate copy:
