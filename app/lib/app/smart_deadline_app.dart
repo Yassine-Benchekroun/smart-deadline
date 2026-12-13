@@ -52,6 +52,7 @@ class _SmartDeadlineAppState extends State<SmartDeadlineApp> {
     const seed = Color(0xff245a4b);
 
     return MaterialApp(
+      debugShowCheckedModeBanner: false,
       onGenerateTitle: (context) => context.l10n.appTitle,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
