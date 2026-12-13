@@ -6,6 +6,8 @@ import '../auth/auth_repository.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
 import '../sync/live_updates.dart';
+import '../update/app_update.dart';
+import '../update/update_button.dart';
 
 class SmartDeadlineApp extends StatefulWidget {
   const SmartDeadlineApp({
@@ -17,12 +19,16 @@ class SmartDeadlineApp extends StatefulWidget {
     this.liveUpdates,
     this.adminData,
     this.ruleEditor,
+    this.updater,
   });
 
   final AuthRepository? repository;
   final RefreshSource? liveUpdates;
   final AdminData? adminData;
   final WidgetBuilder? ruleEditor;
+
+  /// Shows the round update button when set (Android builds only).
+  final AppUpdater? updater;
   final bool startupFailed;
   final CatalogBuilder? catalogBuilder;
   final DashboardBuilder? dashboardBuilder;
@@ -50,6 +56,10 @@ class _SmartDeadlineAppState extends State<SmartDeadlineApp> {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: _locale,
+      builder: widget.updater == null
+          ? null
+          : (context, child) =>
+                UpdateLayer(updater: widget.updater!, child: child!),
       theme: ThemeData(colorSchemeSeed: seed),
       darkTheme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.dark),
       home: widget.repository == null

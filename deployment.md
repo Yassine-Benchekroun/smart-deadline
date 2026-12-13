@@ -50,6 +50,16 @@ The Android app runs on the user's device and connects to an owner-controlled ho
 3. Verify with two test accounts and one administrator on two devices: a category rename, an assignment, a rule change and a renewal appear on the other device within a few seconds without pulling to refresh; deactivating an account sends that device back to the "Account unavailable" screen; airplane mode shows the offline banner with the last update time.
 4. Realtime traffic counts towards the plan's message quota. Each committed change sends one empty message per affected account and per active administrator.
 
+## In-app updates (round update button)
+
+The app shows a small round button in the bottom corner of every screen. It lights up when a newer APK is published as a GitHub Release of the public [Smart Deadline repository](https://github.com/Yassine-Benchekroun/smart-deadline/releases), at no cost. Tapping it downloads the APK, checks its size and opens the Android installer. After the update the button goes dark again. A dark button can be tapped to check again.
+
+- **Publish an update.** On the computer that normally builds the app, double-click `tool/publish-update.bat`. It raises the version, builds the debug APK with the values in `app/build-settings.json` (created on first run, kept out of Git) and publishes the release with the GitHub CLI when it is signed in. Otherwise it opens the prefilled GitHub release page and the APK folder: drag the APK in and click **Publish release**.
+- **Release rules.** The tag must end with the Android build number (`build-7`). The release must hold exactly one `.apk`, and must not be a draft or pre-release. The newest release is the one offered.
+- **Signing.** Android installs an update only when it is signed with the same key as the installed app. Always build on the same computer (the debug key is `%USERPROFILE%\.android\debug.keystore`). Moving to a release keystore later needs one manual reinstall.
+- **First time on each phone.** The build that first contains the button is installed by hand, as before. On the first update Android asks to allow Smart Deadline to install apps; allow it once and tap the button again.
+- **Limits.** The app checks on launch and on return to the app, at most every 15 minutes, within GitHub's free 60 lookups per hour per network address. A different repository can be set with `--dart-define=UPDATE_REPOSITORY=owner/name`.
+
 ## Cost and operating constraints reviewed 2026-12-02
 
 - Supabase Free lists two active projects, an inactivity pause after a week, 500 MB database capacity, 5 GB egress and 500,000 Edge Function invocations in its comparison table. A per-minute tick makes up to 44,640 worker invocations in a 31-day month per always-running project. Account for all environments, history, Cron run logs, database capacity and Realtime traffic. Monitor quotas and retention. Treat Free as a pilot option and verify pause behavior on the intended project. If that behavior is incompatible with required uptime, record the available options and obtain owner approval before proceeding. [Supabase pricing](https://supabase.com/pricing) · [Edge runtime limits](https://supabase.com/docs/guides/functions/limits)
