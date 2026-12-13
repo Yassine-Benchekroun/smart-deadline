@@ -32,9 +32,15 @@ jobs:
       - name: Set up Android toolchain
         shell: bash
         run: |
-          printf 'JAVA_HOME=%s\n' "$JAVA_HOME_25_X64" >> "$GITHUB_ENV"
-          printf '%s\n' "$JAVA_HOME_25_X64/bin" >> "$GITHUB_PATH"
-          JAVA_HOME="$JAVA_HOME_25_X64" sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          java_home="${JAVA_HOME_25_X64:-${JAVA_HOME_21_X64:?no JDK 21 or 25 on this runner}}"
+          printf 'JAVA_HOME=%s\n' "$java_home" >> "$GITHUB_ENV"
+          printf '%s\n' "$java_home/bin" >> "$GITHUB_PATH"
+          # sdkmanager is not on PATH on ubuntu-24.04; use the SDK's own copy.
+          sdk_root="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          sdkmanager="$(command -v sdkmanager || true)"
+          [ -n "$sdkmanager" ] || sdkmanager="$(ls "$sdk_root"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)"
+          yes | JAVA_HOME="$java_home" "$sdkmanager" --licenses > /dev/null || true
+          JAVA_HOME="$java_home" "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
       - run: flutter pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze --no-pub
