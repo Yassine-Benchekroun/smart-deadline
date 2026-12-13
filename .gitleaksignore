@@ -1,0 +1,3 @@
+# False positive: 'fcm-phase9-bob' is a fake FCM token in a test fixture, not a secret.
+cc8fd54acb9ebfef2436c9c6dc155642e48f4b26:supabase/tests/phase9_admin.mjs:generic-api-key:99
+98e27a14d23718c6234ddc3011a2bdd1a5065195:supabase/tests/phase9_admin.mjs:generic-api-key:99
