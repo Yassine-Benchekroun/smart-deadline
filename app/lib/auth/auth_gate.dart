@@ -9,6 +9,10 @@ import '../sync/live_updates.dart';
 import 'account_screens.dart';
 import 'auth_form.dart';
 import 'auth_repository.dart';
+import 'switch_account.dart';
+
+/// Settings > Switch account: choosing a saved account or adding one.
+enum _Switching { none, choose, add }
 
 enum _EntryMode { signIn, invite, recoveryEmail, recoveryCode }
 
@@ -68,6 +72,10 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
   var _catalogOpen = false;
   AccountSummary? _deadlineOwner;
   var _adminSection = AdminSection.overview;
+  var _switching = _Switching.none;
+  // Rebuilds the signed-in screens (and re-registers reminders) after a
+  // switch was cancelled or failed.
+  var _epoch = 0;
   var _failed = false;
   var _checking = false;
   AuthRepository get _repository => widget.repository;
@@ -137,6 +145,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
           _catalogOpen = false;
           _deadlineOwner = null;
           _adminSection = AdminSection.overview;
+          _switching = _Switching.none;
         }
         if (route.identity == null &&
             !route.passwordRecovery &&
@@ -161,6 +170,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
         _languageChange = null;
         _catalogOpen = false;
         _deadlineOwner = null;
+        _switching = _Switching.none;
       });
       _followLiveUpdates();
       _applyLanguage();
@@ -257,16 +267,104 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
 
   void _show(_EntryMode mode) => setState(() => _entry = mode);
 
-  Widget _entryPage() {
+  Future<void> _openSwitcher() async {
+    List<SavedAccount> saved;
+    try {
+      saved = await _repository.savedAccounts();
+    } catch (_) {
+      saved = const [];
+    }
+    if (!mounted) return;
+    if (saved.isEmpty) {
+      await _addAccount();
+    } else {
+      setState(() => _switching = _Switching.choose);
+    }
+  }
+
+  /// Keeps the current account on the phone and shows the sign-in screen.
+  Future<void> _addAccount() async {
+    setState(() => _checking = true);
+    try {
+      await _repository.keepCurrentAccount();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _checking = false;
+          _entry = _EntryMode.signIn;
+          _recoveryEmail = null;
+          _switching = _Switching.add;
+        });
+      }
+    }
+  }
+
+  Future<void> _closeSwitcher() async {
+    if (_switching == _Switching.add) {
+      try {
+        await _repository.resumeCurrentAccount();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() {
+      _switching = _Switching.none;
+      _entry = _EntryMode.signIn;
+      _epoch += 1;
+    });
+  }
+
+  Future<void> _switchTo(String userId) async {
+    final before = _route?.identity?.userId;
+    setState(() => _checking = true);
+    try {
+      await _repository.switchAccount(userId);
+    } catch (_) {
+      var kept = false;
+      try {
+        kept = (await _repository.savedAccounts()).any(
+          (account) => account.userId == userId,
+        );
+      } catch (_) {}
+      if (mounted) {
+        final text = context.l10n;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              kept ? text.switchAccountFailed : text.savedAccountExpired,
+            ),
+          ),
+        );
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _switching = _Switching.none;
+      _entry = _EntryMode.signIn;
+      if (before != null) _epoch += 1;
+    });
+    await _checkSession(clearPrevious: true);
+  }
+
+  Widget _entryPage({bool adding = false}) {
     final text = context.l10n;
     final email = _recoveryEmail;
     final emailField = AuthField(text.emailAddress, AuthFieldKind.email);
-    return AuthPage(
-      title: text.appTitle,
-      actions: [LanguageMenu(onSelected: _changeGuestLanguage)],
+    final page = AuthPage(
+      title: adding ? text.addAnotherAccount : text.appTitle,
+      actions: adding
+          ? [
+              IconButton(
+                key: const ValueKey('cancel-add-account'),
+                onPressed: _closeSwitcher,
+                tooltip: text.backToCurrentAccount,
+                icon: const Icon(Icons.close),
+              ),
+            ]
+          : [LanguageMenu(onSelected: _changeGuestLanguage)],
       child: switch (_entry) {
         _EntryMode.signIn => AuthForm(
-          key: const ValueKey('sign-in'),
+          key: ValueKey(adding ? 'add-account' : 'sign-in'),
+          intro: adding ? Text(text.addAccountIntro) : null,
           fields: [
             emailField,
             AuthField(text.password, AuthFieldKind.password),
@@ -274,6 +372,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
           submitLabel: text.signIn,
           onSubmit: (values, _) async {
             await _repository.signIn(values[0], values[1]);
+            if (mounted) setState(() => _switching = _Switching.none);
             await _checkSession();
             return null;
           },
@@ -282,10 +381,19 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
               onPressed: () => _show(_EntryMode.invite),
               child: Text(text.inviteCodeEntry),
             ),
-            TextButton(
-              onPressed: () => _show(_EntryMode.recoveryEmail),
-              child: Text(text.forgotPassword),
-            ),
+            // Recovery marks this phone's session, so it is offered only
+            // when no account is signed in.
+            if (!adding)
+              TextButton(
+                onPressed: () => _show(_EntryMode.recoveryEmail),
+                child: Text(text.forgotPassword),
+              ),
+            if (!adding)
+              SavedAccountsList(
+                key: ValueKey('saved-on-entry:$_epoch'),
+                repository: _repository,
+                onSelected: _switchTo,
+              ),
           ],
         ),
         _EntryMode.invite => AuthForm(
@@ -297,6 +405,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
           submitLabel: text.verifyInvitation,
           onSubmit: (values, _) async {
             await _repository.acceptInvitation(values[0], values[1]);
+            if (mounted) setState(() => _switching = _Switching.none);
             await _checkSession();
             return null;
           },
@@ -337,6 +446,19 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
           children: [Text(text.recoveryCodeSent), _backToSignIn],
         ),
       },
+    );
+    if (!adding) return page;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_entry == _EntryMode.signIn) {
+          unawaited(_closeSwitcher());
+        } else {
+          _show(_EntryMode.signIn);
+        }
+      },
+      child: page,
     );
   }
 
@@ -468,6 +590,19 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
         actions: _signOutAction,
       );
     }
+    switch (_switching) {
+      case _Switching.add:
+        return _entryPage(adding: true);
+      case _Switching.choose:
+        return SwitchAccountPage(
+          repository: _repository,
+          onSelected: _switchTo,
+          onAddAccount: _addAccount,
+          onClose: _closeSwitcher,
+        );
+      case _Switching.none:
+        break;
+    }
     final catalogBuilder = widget.catalogBuilder;
     void openCatalog() => setState(() => _catalogOpen = true);
     void closeCatalog() => setState(() => _catalogOpen = false);
@@ -506,6 +641,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
         onOpenDeadlines: dashboardBuilder == null
             ? null
             : (owner) => setState(() => _deadlineOwner = owner),
+        onSwitchAccount: _openSwitcher,
         onLanguageChanged: _saveLanguage,
         savingLanguage: _pendingLanguage != null,
       );
@@ -528,6 +664,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
       identity: identity,
       signOut: _signOut,
       onOpenCatalog: catalogBuilder == null ? null : openCatalog,
+      onSwitchAccount: _openSwitcher,
       onLanguageChanged: _saveLanguage,
       savingLanguage: _pendingLanguage != null,
     );

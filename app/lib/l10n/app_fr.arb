@@ -218,5 +218,15 @@
   "updateInstalling": "Ouverture du programme d'installation",
   "updateFailed": "La mise à jour n'a pas pu aboutir. Vérifiez votre connexion et réessayez.",
   "updateChecking": "Recherche de mises à jour",
-  "updateUpToDate": "Vous avez la dernière version."
+  "updateUpToDate": "Vous avez la dernière version.",
+  "switchAccount": "Changer de compte",
+  "accountsOnDevice": "Comptes sur ce téléphone",
+  "switchAccountIntro": "Choisissez un compte déjà connecté sur ce téléphone, ou connectez-vous avec un autre compte.",
+  "addAnotherAccount": "Se connecter avec un autre compte",
+  "addAccountIntro": "Connectez-vous avec un autre compte ou un code d’invitation. Votre compte actuel reste sur ce téléphone dans Changer de compte.",
+  "backToCurrentAccount": "Revenir à mon compte",
+  "savedAccountExpired": "Ce compte doit se reconnecter.",
+  "removeSavedAccount": "Retirer de ce téléphone",
+  "savedAccountUnknown": "Compte enregistré",
+  "switchAccountFailed": "Impossible de changer de compte. Vérifiez votre connexion et réessayez."
 }

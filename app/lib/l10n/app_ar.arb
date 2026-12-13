@@ -218,5 +218,15 @@
   "updateInstalling": "جارٍ فتح أداة التثبيت",
   "updateFailed": "تعذّر إكمال التحديث. تحقّق من اتصالك وحاول مرة أخرى.",
   "updateChecking": "جارٍ البحث عن تحديثات",
-  "updateUpToDate": "لديك أحدث إصدار."
+  "updateUpToDate": "لديك أحدث إصدار.",
+  "switchAccount": "تبديل الحساب",
+  "accountsOnDevice": "الحسابات على هذا الهاتف",
+  "switchAccountIntro": "اختر حسابًا مسجّل الدخول مسبقًا على هذا الهاتف، أو سجّل الدخول بحساب آخر.",
+  "addAnotherAccount": "تسجيل الدخول بحساب آخر",
+  "addAccountIntro": "سجّل الدخول بحساب آخر أو برمز دعوة. يبقى حسابك الحالي على هذا الهاتف ضمن تبديل الحساب.",
+  "backToCurrentAccount": "العودة إلى حسابي",
+  "savedAccountExpired": "يجب تسجيل الدخول إلى هذا الحساب من جديد.",
+  "removeSavedAccount": "إزالة من هذا الهاتف",
+  "savedAccountUnknown": "حساب محفوظ",
+  "switchAccountFailed": "تعذّر تبديل الحساب. تحقّق من اتصالك وحاول مرة أخرى."
 }

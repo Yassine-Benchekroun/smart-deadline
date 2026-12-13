@@ -301,5 +301,15 @@
         "type": "int"
       }
     }
-  }
+  },
+  "switchAccount": "Switch account",
+  "accountsOnDevice": "Accounts on this phone",
+  "switchAccountIntro": "Choose an account that is already signed in on this phone, or sign in with another one.",
+  "addAnotherAccount": "Sign in with another account",
+  "addAccountIntro": "Sign in with another account or an invitation code. Your current account stays on this phone under Switch account.",
+  "backToCurrentAccount": "Back to my account",
+  "savedAccountExpired": "That account needs to sign in again.",
+  "removeSavedAccount": "Remove from this phone",
+  "savedAccountUnknown": "Saved account",
+  "switchAccountFailed": "Could not switch accounts. Check your connection and try again."
 }
