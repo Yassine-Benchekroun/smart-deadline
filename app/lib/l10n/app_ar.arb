@@ -243,5 +243,16 @@
   "whatsNewFeature": "ميزة جديدة",
   "whatsNewHiddenNote": "لقد أخفيت هذه الفئة.",
   "whatsNewShow": "إظهارها",
-  "whatsNewNowShown": "أصبحت ظاهرة من جديد."
+  "whatsNewNowShown": "أصبحت ظاهرة من جديد.",
+  "updateNone": "لا يوجد تحديث متاح",
+  "updatesTitle": "تحديثات التطبيق",
+  "updatesInstalledVersion": "الإصدار المثبّت: رقم {build}",
+  "updatesUnreadCount": "{count} جديد",
+  "updatesAvailableHint": "إصدار جديد جاهز. اضغط على الدائرة المضيئة أسفل اليسار لتثبيته.",
+  "updatesLoadFailed": "تعذّر تحميل قائمة الإصدارات. اسحب للأسفل للمحاولة مرة أخرى.",
+  "updatesEmpty": "لم يُنشر أي إصدار بعد.",
+  "updatesBuild": "رقم {build}",
+  "updatesInstalled": "مثبّت",
+  "updatesNew": "جديد",
+  "updatesNoNotes": "لم يُكتب وصف لهذا الإصدار."
 }

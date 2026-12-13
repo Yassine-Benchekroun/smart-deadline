@@ -350,5 +350,37 @@
         "type": "String"
       }
     }
+  },
+  "updateNone": "No update available",
+  "updatesTitle": "App updates",
+  "updatesInstalledVersion": "Installed version: build {build}",
+  "updatesUnreadCount": "{count} new",
+  "updatesAvailableHint": "A new version is ready. Tap the glowing circle at the bottom left to install it.",
+  "updatesLoadFailed": "Could not load the list of versions. Pull down to try again.",
+  "updatesEmpty": "No versions have been published yet.",
+  "updatesBuild": "Build {build}",
+  "updatesInstalled": "Installed",
+  "updatesNew": "New",
+  "updatesNoNotes": "No description was written for this version.",
+  "@updatesInstalledVersion": {
+    "placeholders": {
+      "build": {
+        "type": "int"
+      }
+    }
+  },
+  "@updatesUnreadCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@updatesBuild": {
+    "placeholders": {
+      "build": {
+        "type": "int"
+      }
+    }
   }
 }

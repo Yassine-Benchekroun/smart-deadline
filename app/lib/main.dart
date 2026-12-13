@@ -34,6 +34,7 @@ AppUpdater? _appUpdater() {
   return AppUpdater(
     source: GitHubReleaseSource(_updateRepository),
     platform: AndroidUpdatePlatform(),
+    seen: const SecureSeenReleaseStore(),
   );
 }
 

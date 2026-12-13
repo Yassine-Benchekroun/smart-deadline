@@ -243,5 +243,16 @@
   "whatsNewFeature": "Nouvelle fonctionnalité",
   "whatsNewHiddenNote": "Vous avez masqué cette catégorie.",
   "whatsNewShow": "L’afficher",
-  "whatsNewNowShown": "Elle est de nouveau affichée."
+  "whatsNewNowShown": "Elle est de nouveau affichée.",
+  "updateNone": "Aucune mise à jour disponible",
+  "updatesTitle": "Mises à jour de l'application",
+  "updatesInstalledVersion": "Version installée : build {build}",
+  "updatesUnreadCount": "{count} nouvelle(s)",
+  "updatesAvailableHint": "Une nouvelle version est prête. Touchez le cercle allumé en bas à gauche pour l'installer.",
+  "updatesLoadFailed": "Impossible de charger la liste des versions. Tirez vers le bas pour réessayer.",
+  "updatesEmpty": "Aucune version n'a encore été publiée.",
+  "updatesBuild": "Build {build}",
+  "updatesInstalled": "Installée",
+  "updatesNew": "Nouveau",
+  "updatesNoNotes": "Aucune description n'a été rédigée pour cette version."
 }

@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
 import '../sync/live_updates.dart';
+import '../update/updates_page.dart';
 import 'auth_form.dart';
 import 'auth_repository.dart';
 
@@ -106,6 +107,7 @@ class _AccountPageState extends State<AccountPage> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _open(_AccountView.remove),
             ),
+            const UpdatesTile(),
             if (widget.onSwitchAccount case final switchAccount?)
               ListTile(
                 key: const ValueKey('switch-account'),

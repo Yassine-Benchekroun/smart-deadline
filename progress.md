@@ -38,6 +38,13 @@ Phase 0 produced the planning documents. Phase 1 adds the launch shell and local
 - **Files.** `app/lib/auth/switch_account.dart` (new), `auth_gate.dart`, `auth_repository.dart`, `secure_session_store.dart`, `account_screens.dart`, the three `.arb` files, `app/test/switch_account_test.dart` (new), `app/test/auth_storage_test.dart`.
 - **Checks.** Flutter 3.50.3 in a Linux container: `flutter analyze` reported no errors or warnings (only existing `material.dart` deprecation notices); `flutter test` passed all 57 tests, including 5 new switch-account widget tests and 1 secure-storage test. Not run: an APK build and a test against the hosted Supabase project on a real phone.
 
+## Update button follow-up (2026-12-13)
+
+- The round button moved to the bottom left and is always shown. With no update it is greyed out and cannot be tapped (users and administrators); with an update it lights up and installs it.
+- Added **Settings → App updates** (`lib/update/updates_page.dart`): every published version with its notes from the GitHub Release description, unread versions highlighted in yellow and counted on the Settings entry, read ones dimmed, and every version opens its full notes. Read marks are kept per phone in secure storage.
+- `tool/publish-update.ps1` now asks for new features and fixed bugs and puts them in the release description.
+- Verification: `flutter analyze --no-pub` clean; `flutter test --no-pub` all passed. Not verified here: APK build, the PowerShell script and a phone install.
+
 ## In-app update button (2026-12-13)
 
 - Added `lib/update/`: a GitHub Releases lookup (tag ends with the build number, one `.apk` from this repository only), a download with size check and progress, and an `AppUpdater` state machine. A round button over every screen lights up for a newer build, shows download progress, opens the install-permission page once, and hands the APK to the Android installer. The button is dark when the app is current. English, French and Arabic strings added.
