@@ -237,6 +237,14 @@ class _InstanceCard extends StatelessWidget {
                   localName(instance.names),
                   style: theme.textTheme.titleLarge,
                 ),
+                subtitle: switch (instance.categoryNames[language]?.trim()) {
+                  final category?
+                      when instance.customName &&
+                          category.isNotEmpty &&
+                          category != localName(instance.names) =>
+                    Text(category),
+                  _ => null,
+                },
               ),
             ),
             if (canHide)

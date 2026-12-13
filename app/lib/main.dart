@@ -10,6 +10,7 @@ import 'auth/backend_config.dart';
 import 'auth/secure_session_store.dart';
 import 'catalog/admin/catalog_admin_data.dart';
 import 'catalog/admin/catalog_admin_forms.dart';
+import 'catalog/catalog_repository.dart';
 import 'catalog/catalog_screen.dart';
 import 'deadlines/deadline_dashboard.dart';
 import 'deadlines/deadline_repository.dart';
@@ -95,6 +96,9 @@ Future<void> main() async {
               push: owner == null ? push : null,
               whatsNew: owner == null
                   ? SupabaseWhatsNew(supabase.client)
+                  : null,
+              copies: owner == null && identity.role == AccountRole.user
+                  ? CatalogRepository(supabase.client)
                   : null,
             ),
       ),

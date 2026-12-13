@@ -13,6 +13,7 @@ class DeadlineHistoryScreen extends StatefulWidget {
     this.ownerId,
     this.deadlineId,
     this.deadlines = const {},
+    this.categoryLabels = const {},
     this.onClose,
   });
 
@@ -20,6 +21,9 @@ class DeadlineHistoryScreen extends StatefulWidget {
   final String? ownerId;
   final String? deadlineId;
   final Map<String, DashboardDeadline> deadlines;
+
+  /// The copy a deadline belongs to ("Clio") when its category has several.
+  final Map<String, String> categoryLabels;
   final VoidCallback? onClose;
 
   @override
@@ -106,9 +110,11 @@ class _DeadlineHistoryScreenState extends State<DeadlineHistoryScreen>
               return _HistoryCard(
                 key: ValueKey(record.id),
                 record: record,
-                title:
-                    widget.deadlines[record.deadlineId]?.nameFor(language) ??
-                    DeadlineDetailLabel.savedDeadline.of(context),
+                title: [
+                  widget.deadlines[record.deadlineId]?.nameFor(language) ??
+                      DeadlineDetailLabel.savedDeadline.of(context),
+                  ?widget.categoryLabels[record.deadlineId],
+                ].join(' · '),
               );
             },
           ),

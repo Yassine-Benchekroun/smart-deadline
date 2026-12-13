@@ -382,5 +382,37 @@
         "type": "int"
       }
     }
-  }
+  },
+  "copyAddAnother": "Add another",
+  "copyAddTitle": "Add another car, home…",
+  "copyAddHint": "Each one gets its own sections and deadlines.",
+  "copyCategory": "Category",
+  "copyName": "Name",
+  "copyNameExample": "For example: Clio, Dad's car",
+  "copyRename": "Rename",
+  "copyRenameTitle": "Rename",
+  "copyRemove": "Remove",
+  "copyRemoveTitle": "Remove {name}?",
+  "@copyRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "copyRemoveBody": "Its deadlines leave your screens and stop sending reminders. Your renewal history is kept.",
+  "copyNameRequired": "Enter a name.",
+  "copyDuplicate": "You already use this name in this category.",
+  "copyLastCopy": "This is the only one, so it can't be removed. You can hide it in Profile, then Categories.",
+  "copyTooMany": "This category already has 20.",
+  "copyFailed": "Could not save. Check your connection and try again.",
+  "copyAdded": "{name} was added.",
+  "@copyAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "copySave": "Save"
 }

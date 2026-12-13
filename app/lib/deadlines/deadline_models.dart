@@ -48,12 +48,20 @@ class DashboardGroup {
     required this.names,
     required this.deadlines,
     this.hidden = false,
+    this.templateId,
+    this.customName = false,
+    this.categoryNames = const {},
   });
 
   factory DashboardGroup.fromJson(Map<String, dynamic> json) => DashboardGroup(
     id: json['id'] as String,
     icon: json['icon'] as String?,
     hidden: json['hidden'] == true,
+    templateId: json['template_id'] as String?,
+    customName: json['custom_name'] == true,
+    categoryNames: json['category_names'] is Map
+        ? Map<String, String>.from(json['category_names'] as Map)
+        : const {},
     names: Map<String, String>.from(json['names'] as Map),
     deadlines: (json['types'] as List<dynamic>)
         .map((row) => DashboardDeadline.fromJson(row as Map<String, dynamic>))
@@ -68,7 +76,19 @@ class DashboardGroup {
   /// Hidden by the user from home, calendar and reminders lists.
   final bool hidden;
 
+  /// The category this group is a copy of, such as Vehicle for "Clio".
+  final String? templateId;
+
+  /// True once the user (or an administrator) gave this copy its own name.
+  final bool customName;
+
+  /// The names of the category itself, whatever this copy is called.
+  final Map<String, String> categoryNames;
+
   String? nameFor(String languageCode) => _nameFor(names, languageCode);
+
+  String? categoryNameFor(String languageCode) =>
+      _nameFor(categoryNames, languageCode);
 }
 
 class DashboardDeadline {

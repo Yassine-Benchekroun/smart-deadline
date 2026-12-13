@@ -23,6 +23,14 @@ The owner’s public GitHub source repository is [Smart Deadline](https://github
 
 Phase 0 produced the planning documents. Phase 1 adds the launch shell and local tooling. Feature tests and the application security audit are later-phase work.
 
+## Several named copies of a category (owner request, 2026-12-13)
+
+- Regular users can now keep several copies of any category they have, such as two cars ("Clio", "Dad's car"), two homes or a second university. Each copy is a category instance with its own deadline slot for every published section, so dates, notes (still encrypted), reminders and history stay independent. Administrators need no new screen.
+- Migration [20261213180000_multiple_category_instances.sql](supabase/migrations/20261213180000_multiple_category_instances.sql) adds `api.create_category_instance`, `api.rename_category_instance` and `api.remove_category_instance` (owner-only, regular users, shared catalog lock, audit logged), a `created_by` column, and `template_id`, `custom_name` and `category_names` in both read models. Copies of one category are listed together. Existing data was not moved: each account's current instance stays its first copy.
+- Names are trimmed, 1–60 characters, unique per category (case-insensitive) and stored for all three languages, so reminders use the copy's name. A category keeps at least one copy (hiding remains the way to put it away), with at most 20 copies. Removing a copy deactivates it, cancels its pending reminders and clears its hidden flag; history stays on the server. "What's new" ignores copies the user added themselves and announces the feature.
+- App: home screen "Add another" button, and Rename / Add another / Remove inside each open category; renamed copies show their category underneath; history labels deadlines with the copy name when a category has several. Profile › Categories shows the category under renamed copies.
+- Checks: the migration ran against the hosted database inside a rolled-back transaction as the real regular user (create, duplicate refused, unassigned category refused, blank refused, rename, last copy refused, remove). `dart format`, `flutter analyze` (no issues) and `flutter test` (81 passed, including the new `category_copies_test.dart`).
+
 ## Hide categories and "What's new" (owner request, 2026-12-13)
 
 - **Hide categories.** *Profile > Categories* now has a **Show in my app** switch on each category. A hidden category disappears from the home screen and calendar, and the home screen says how many are hidden and where to show them again. The choice is saved on the server per account (`app_private.hidden_categories`, `api.set_category_hidden`), so it follows the account on every phone and with Switch account. Hiding changes nothing else: dates, notes, history and reminders stay. An administrator viewing an account still sees all of its categories.
