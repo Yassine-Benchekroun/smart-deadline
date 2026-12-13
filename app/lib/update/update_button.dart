@@ -34,25 +34,29 @@ class _UpdateLayerState extends State<UpdateLayer> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      widget.child,
-      SafeArea(
-        child: Align(
-          alignment: AlignmentDirectional.bottomEnd,
-          child: Padding(
-            // Stays above the bottom navigation bar.
-            padding: const EdgeInsetsDirectional.only(end: 12, bottom: 92),
-            child: UpdateButton(updater: widget.updater),
+  Widget build(BuildContext context) => UpdateScope(
+    updater: widget.updater,
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        widget.child,
+        SafeArea(
+          child: Align(
+            // Bottom left in every language, above the navigation bar.
+            alignment: Alignment.bottomLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 12, bottom: 92),
+              child: UpdateButton(updater: widget.updater),
+            ),
           ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 }
 
-/// A circle that lights up when a newer version is published.
+/// A circle that lights up when a newer version is published. When there is
+/// nothing to install it stays visible but switched off and cannot be tapped.
 class UpdateButton extends StatelessWidget {
   const UpdateButton({super.key, required this.updater});
 
@@ -70,8 +74,7 @@ class UpdateButton extends StatelessWidget {
       final status = updater.status;
       final busy =
           status == UpdateStatus.downloading ||
-          status == UpdateStatus.installing ||
-          status == UpdateStatus.checking;
+          status == UpdateStatus.installing;
 
       final label = switch (status) {
         UpdateStatus.available => text.updateAvailable,
@@ -80,21 +83,15 @@ class UpdateButton extends StatelessWidget {
         ),
         UpdateStatus.needsPermission => text.updateAllowInstall,
         UpdateStatus.installing => text.updateInstalling,
-        UpdateStatus.failed => text.updateFailed,
-        UpdateStatus.checking => text.updateChecking,
-        UpdateStatus.upToDate => text.updateUpToDate,
+        UpdateStatus.failed when lit => text.updateFailed,
+        _ => text.updateNone,
       };
 
       Future<void> onTap() async {
         final messenger = ScaffoldMessenger.maybeOf(context);
-        if (lit) {
-          await updater.update();
-        } else {
-          await updater.check(force: true);
-        }
+        await updater.update();
         if (!context.mounted) return;
         final message = switch (updater.status) {
-          UpdateStatus.upToDate => text.updateUpToDate,
           UpdateStatus.needsPermission => text.updateAllowInstall,
           UpdateStatus.failed => text.updateFailed,
           _ => null,
@@ -106,8 +103,10 @@ class UpdateButton extends StatelessWidget {
         }
       }
 
+      final enabled = lit && !busy;
       return Semantics(
         button: true,
+        enabled: enabled,
         label: label,
         excludeSemantics: true,
         child: SizedBox.square(
@@ -122,18 +121,22 @@ class UpdateButton extends StatelessWidget {
                     color: lit ? colors.primary : colors.outlineVariant,
                   ),
                 ),
-                color: lit ? colors.primary : colors.surfaceContainerHighest,
-                elevation: lit ? 6 : 1,
+                color: lit
+                    ? colors.primary
+                    : colors.surfaceContainerHighest.withValues(alpha: 0.7),
+                elevation: lit ? 6 : 0,
                 shadowColor: lit ? colors.primary : null,
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: busy ? null : onTap,
+                  onTap: enabled ? onTap : null,
                   child: SizedBox.square(
                     dimension: size,
                     child: Icon(
-                      lit ? Icons.system_update : Icons.check,
+                      Icons.system_update,
                       size: 22,
-                      color: lit ? colors.onPrimary : colors.outline,
+                      color: lit
+                          ? colors.onPrimary
+                          : colors.onSurface.withValues(alpha: 0.38),
                     ),
                   ),
                 ),

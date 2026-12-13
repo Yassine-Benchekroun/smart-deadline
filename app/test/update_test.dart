@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_deadline/app/smart_deadline_app.dart';
+import 'package:smart_deadline/l10n/app_localizations.dart';
 import 'package:smart_deadline/update/app_update.dart';
+import 'package:smart_deadline/update/updates_page.dart';
 
 const _repo = 'owner/app';
 
@@ -16,6 +18,7 @@ Map<String, Object?> _json({
   'name': 'Version 0.1.2',
   'draft': false,
   'prerelease': prerelease,
+  'body': 'Fixed things',
   'assets':
       assets ??
       [
@@ -28,25 +31,42 @@ Map<String, Object?> _json({
       ],
 };
 
-final _release = AppRelease(
-  buildNumber: 3,
-  name: 'Version 0.1.2',
-  apkUrl: Uri.parse('https://github.com/owner/app/releases/download/b/a.apk'),
-  apkSize: 4,
-);
+final _release = _build(3);
 
 class _Source implements ReleaseSource {
   AppRelease? next;
+  List<AppRelease> older = const [];
   Object? error;
   int calls = 0;
 
   @override
-  Future<AppRelease?> latest() async {
+  Future<List<AppRelease>> releases() async {
     calls++;
     if (error case final error?) throw error;
-    return next;
+    return [?next, ...older];
   }
 }
+
+class _Seen implements SeenReleaseStore {
+  Set<int>? stored;
+
+  @override
+  Future<Set<int>?> load() async => stored;
+
+  @override
+  Future<void> save(Set<int> builds) async => stored = {...builds};
+}
+
+AppRelease _build(int build, {String notes = '', bool apk = true}) =>
+    AppRelease(
+      buildNumber: build,
+      name: 'Version $build',
+      notes: notes,
+      apkUrl: apk
+          ? Uri.parse('https://github.com/owner/app/releases/download/b/a.apk')
+          : null,
+      apkSize: apk ? 4 : 0,
+    );
 
 class _Platform implements UpdatePlatform {
   _Platform(this.directory);
@@ -81,7 +101,8 @@ void main() {
       expect(release.buildNumber, 3);
       expect(release.name, 'Version 0.1.2');
       expect(release.apkSize, 1200);
-      expect(release.apkUrl.host, 'github.com');
+      expect(release.apkUrl!.host, 'github.com');
+      expect(release.notes, 'Fixed things');
       expect(
         GitHubReleaseSource.parseRelease(
           _repo,
@@ -91,7 +112,8 @@ void main() {
       );
     });
 
-    test('rejects releases that are not a single APK from this repo', () {
+    test('lists a release without one APK from this repo but never '
+        'installs it', () {
       expect(
         GitHubReleaseSource.parseRelease(_repo, _json(tag: 'latest')),
         isNull,
@@ -101,8 +123,8 @@ void main() {
         isNull,
       );
       expect(
-        GitHubReleaseSource.parseRelease(_repo, _json(assets: [])),
-        isNull,
+        GitHubReleaseSource.parseRelease(_repo, _json(assets: []))!.installable,
+        isFalse,
       );
       expect(
         GitHubReleaseSource.parseRelease(
@@ -116,8 +138,8 @@ void main() {
               },
             ],
           ),
-        ),
-        isNull,
+        )!.installable,
+        isFalse,
       );
       expect(
         GitHubReleaseSource.parseRelease(
@@ -132,10 +154,20 @@ void main() {
               },
             ],
           ),
-        ),
-        isNull,
+        )!.installable,
+        isFalse,
       );
       expect(GitHubReleaseSource.parseRelease(_repo, 'nope'), isNull);
+    });
+
+    test('sorts the release list newest first', () {
+      final list = GitHubReleaseSource.parseReleases(_repo, [
+        _json(tag: 'build-2'),
+        _json(tag: 'build-5'),
+        _json(tag: 'draft-9')..['draft'] = true,
+        _json(tag: 'build-4'),
+      ]);
+      expect(list.map((r) => r.buildNumber), [5, 4, 2]);
     });
   });
 
@@ -146,9 +178,10 @@ void main() {
     late List<Uri> downloads;
     late DateTime now;
 
-    AppUpdater updater({bool failDownload = false}) => AppUpdater(
+    AppUpdater updater({bool failDownload = false, _Seen? seen}) => AppUpdater(
       source: source,
       platform: platform,
+      seen: seen,
       clock: () => now,
       download: (url, target, size, onProgress) async {
         downloads.add(url);
@@ -181,6 +214,13 @@ void main() {
       await current.check();
       expect(current.status, UpdateStatus.upToDate);
       expect(current.hasUpdate, isFalse);
+
+      source.next = _build(4, apk: false);
+      final noApk = updater();
+      platform.installed = 2;
+      await noApk.check();
+      expect(noApk.status, UpdateStatus.upToDate);
+      expect(noApk.releases, hasLength(1));
 
       source.next = null;
       final none = updater();
@@ -277,6 +317,35 @@ void main() {
     });
   });
 
+  group('release read marks', () {
+    test('only versions after the first install start unread, and opening '
+        'one marks it read', () async {
+      final directory = Directory.systemTemp.createTempSync('update-seen');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final source = _Source()..older = [_build(2), _build(1)];
+      final platform = _Platform(directory)..installed = 2;
+      final seen = _Seen();
+      final first = AppUpdater(source: source, platform: platform, seen: seen);
+      await first.check();
+      expect(seen.stored, {1});
+      expect(first.isUnread(_build(1)), isFalse);
+      expect(first.isUnread(_build(2)), isTrue);
+
+      await first.markRead(_build(2));
+      expect(seen.stored, {1, 2});
+      expect(first.unreadCount, 0);
+
+      // Build 3 is published and installed: its notes are new.
+      source.next = _build(3, notes: '## New features\n- Faster');
+      platform.installed = 3;
+      final later = AppUpdater(source: source, platform: platform, seen: seen);
+      await later.check();
+      expect(later.unreadCount, 1);
+      expect(later.isUnread(_build(3)), isTrue);
+      expect(later.hasUpdate, isFalse);
+    });
+  });
+
   group('update button', () {
     testWidgets('is dark when current and lit when an update exists', (
       tester,
@@ -289,17 +358,23 @@ void main() {
 
       await tester.pumpWidget(SmartDeadlineApp(updater: subject));
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.check), findsOneWidget);
-      expect(find.bySemanticsLabel('Checking for updates'), findsNothing);
-      expect(
-        find.bySemanticsLabel('You have the latest version.'),
-        findsOneWidget,
+      expect(find.bySemanticsLabel('No update available'), findsOneWidget);
+      InkWell ink() => tester.widget<InkWell>(
+        find.descendant(
+          of: find.byKey(const ValueKey('update-button')),
+          matching: find.byType(InkWell),
+        ),
       );
+      expect(ink().onTap, isNull);
+      final corner = tester.getCenter(
+        find.byKey(const ValueKey('update-button')),
+      );
+      expect(corner.dx, lessThan(100));
 
-      source.next = _release.copyWithBuild(4);
-      await tester.tap(find.byKey(const ValueKey('update-button')));
+      source.next = _build(4);
+      await subject.check(force: true);
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.system_update), findsOneWidget);
+      expect(ink().onTap, isNotNull);
       expect(
         find.bySemanticsLabel('A new version is ready. Tap to update.'),
         findsOneWidget,
@@ -312,13 +387,61 @@ void main() {
       expect(find.byKey(const ValueKey('update-button')), findsNothing);
     });
   });
-}
 
-extension on AppRelease {
-  AppRelease copyWithBuild(int build) => AppRelease(
-    buildNumber: build,
-    name: name,
-    apkUrl: apkUrl,
-    apkSize: apkSize,
-  );
+  testWidgets('the updates panel highlights unread versions and opens notes', (
+    tester,
+  ) async {
+    final directory = Directory.systemTemp.createTempSync('update-panel');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final source = _Source()
+      ..next = _build(3, notes: '## New features\n- Faster calendar')
+      ..older = [_build(2), _build(1)];
+    final platform = _Platform(directory)..installed = 3;
+    final seen = _Seen()..stored = {1, 2};
+    final subject = AppUpdater(source: source, platform: platform, seen: seen);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: UpdateScope(updater: subject, child: const UpdatesTile()),
+        ),
+      ),
+    );
+    await subject.check();
+    await tester.pumpAndSettle();
+    expect(find.text('1 new'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('updates-tile')));
+    await tester.pumpAndSettle();
+    Card card(int build) =>
+        tester.widget<Card>(find.byKey(ValueKey('release-$build')));
+    expect(card(3).color, const Color(0xFFFFECB3));
+    expect(card(2).color, isNull);
+    expect(
+      find.ancestor(
+        of: find.byKey(const ValueKey('release-2')),
+        matching: find.byType(Opacity),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Version 3'));
+    await tester.pumpAndSettle();
+    expect(find.text('New features'), findsOneWidget);
+    expect(find.text('Faster calendar'), findsOneWidget);
+    expect(seen.stored, {1, 2, 3});
+
+    // Read versions can still be opened.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(card(3).color, isNull);
+    await tester.tap(find.text('Version 1'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('No description was written for this version.'),
+      findsOneWidget,
+    );
+  });
 }

@@ -89,11 +89,33 @@ $apk = Join-Path $AppDir "build\app\outputs\flutter-apk\SmartDeadline-$version.a
 Copy-Item (Join-Path $AppDir 'build\app\outputs\flutter-apk\app-debug.apk') $apk -Force
 $title = "Smart Deadline $version"
 
-# 4. Publish. With the GitHub CLI signed in this is automatic; otherwise the
+# 4. Release notes, shown in the app under Settings > App updates.
+Write-Host ''
+Write-Host 'Describe this update for the users. Press Enter on an empty line to finish each list.' -ForegroundColor Cyan
+function Read-List([string]$Prompt) {
+    $items = @()
+    while ($true) {
+        $line = Read-Host $Prompt
+        if ([string]::IsNullOrWhiteSpace($line)) { break }
+        $items += "- $($line.Trim())"
+    }
+    return $items
+}
+$features = Read-List 'New feature (or Enter to skip)'
+$fixes = Read-List 'Fixed bug (or Enter to skip)'
+$notes = @()
+if ($features.Count -gt 0) { $notes += '## New features'; $notes += $features; $notes += '' }
+if ($fixes.Count -gt 0) { $notes += '## Bug fixes'; $notes += $fixes }
+if ($notes.Count -eq 0) { $notes = @("Update to $version") }
+$notesText = ($notes -join "`n").Trim()
+$notesFile = Join-Path $AppDir "build\release-notes-$build.md"
+[IO.File]::WriteAllText($notesFile, $notesText, $Utf8)
+
+# 5. Publish. With the GitHub CLI signed in this is automatic; otherwise the
 #    release page opens in the browser, ready for the APK to be dropped in.
 $gh = Get-Command gh -ErrorAction SilentlyContinue
 if ($gh) {
-    gh release create $tag $apk --repo $Repository --title $title --notes "Update to $version"
+    gh release create $tag $apk --repo $Repository --title $title --notes-file $notesFile
     if ($LASTEXITCODE -eq 0) {
         Write-Host ''
         Write-Host "Published $title. Phones will see the update button light up." -ForegroundColor Green
@@ -102,12 +124,13 @@ if ($gh) {
     }
 }
 $encodedTitle = [uri]::EscapeDataString($title)
-Start-Process "https://github.com/$Repository/releases/new?tag=$tag&title=$encodedTitle"
+$encodedNotes = [uri]::EscapeDataString($notesText)
+Start-Process "https://github.com/$Repository/releases/new?tag=$tag&title=$encodedTitle&body=$encodedNotes"
 Start-Process explorer.exe "/select,`"$apk`""
 Write-Host ''
 Write-Host 'Almost done. In the GitHub page that just opened:' -ForegroundColor Green
 Write-Host "  1. Drag SmartDeadline-$version.apk from the folder window into the box that says 'Attach binaries'."
 Write-Host '  2. Wait for the upload to finish, then click the green "Publish release" button.'
-Write-Host "Leave the tag ($tag) and title as they are."
+Write-Host "Leave the tag ($tag), title and description as they are. You can still edit the description there."
 Write-Host ''
 Read-Host 'Press Enter to close'
