@@ -31,6 +31,7 @@ class CatalogScreen extends StatelessWidget {
     AccountRole.user => RegularCatalogScreen(
       key: ValueKey(identity.userId),
       loadCatalog: CatalogRepository(client).load,
+      setHidden: CatalogRepository(client).setHidden,
       onClose: onClose,
     ),
   };
@@ -41,10 +42,14 @@ class RegularCatalogScreen extends StatefulWidget {
     super.key,
     required this.loadCatalog,
     required this.onClose,
+    this.setHidden,
   });
 
   final Future<List<CatalogInstance>> Function() loadCatalog;
   final VoidCallback onClose;
+
+  /// Saves a show/hide choice; without it the switches are not shown.
+  final Future<void> Function(String instanceId, bool hidden)? setHidden;
 
   @override
   State<RegularCatalogScreen> createState() => _RegularCatalogScreenState();
@@ -53,6 +58,32 @@ class RegularCatalogScreen extends StatefulWidget {
 class _RegularCatalogScreenState extends State<RegularCatalogScreen>
     with WidgetsBindingObserver, LiveRefreshListener {
   late Future<List<CatalogInstance>> _catalog;
+
+  /// Choices made on this screen, shown before the next reload confirms them.
+  final _hidden = <String, bool>{};
+  final _saving = <String>{};
+
+  Future<void> _setHidden(CatalogInstance instance, bool hidden) async {
+    final save = widget.setHidden;
+    if (save == null || _saving.contains(instance.id)) return;
+    final labels = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    setState(() {
+      _hidden[instance.id] = hidden;
+      _saving.add(instance.id);
+    });
+    try {
+      await save(instance.id, hidden);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _hidden[instance.id] = instance.hidden);
+      messenger
+        ?..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(labels.catalogHideFailed)));
+    } finally {
+      if (mounted) setState(() => _saving.remove(instance.id));
+    }
+  }
 
   @override
   void initState() {
@@ -82,6 +113,10 @@ class _RegularCatalogScreenState extends State<RegularCatalogScreen>
     });
     try {
       await pending;
+      // The server copy now has every saved choice.
+      if (mounted) {
+        setState(() => _hidden.removeWhere((id, _) => !_saving.contains(id)));
+      }
     } catch (_) {
       // FutureBuilder shows the localized error and hides the previous snapshot.
     }
@@ -127,19 +162,32 @@ class _RegularCatalogScreenState extends State<RegularCatalogScreen>
                 ),
               );
             }
+            final canHide = widget.setHidden != null;
             return RefreshIndicator(
               onRefresh: _refresh,
               child: ListView.separated(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(16),
-                itemCount: instances.length,
+                itemCount: instances.length + (canHide ? 1 : 0),
                 separatorBuilder: (context, index) =>
                     const SizedBox(height: 12),
-                itemBuilder: (context, index) => _InstanceCard(
-                  key: ValueKey(instances[index].id),
-                  instance: instances[index],
-                  unavailableName: labels.catalogNameUnavailable,
-                ),
+                itemBuilder: (context, index) {
+                  if (canHide && index == 0) {
+                    return Text(labels.catalogHideHint);
+                  }
+                  final instance = instances[index - (canHide ? 1 : 0)];
+                  final hidden = _hidden[instance.id] ?? instance.hidden;
+                  return _InstanceCard(
+                    key: ValueKey(instance.id),
+                    instance: instance,
+                    unavailableName: labels.catalogNameUnavailable,
+                    hidden: hidden,
+                    canHide: canHide,
+                    onShownChanged: !canHide || _saving.contains(instance.id)
+                        ? null
+                        : (shown) => _setHidden(instance, !shown),
+                  );
+                },
               ),
             );
           },
@@ -154,10 +202,16 @@ class _InstanceCard extends StatelessWidget {
     super.key,
     required this.instance,
     required this.unavailableName,
+    this.hidden = false,
+    this.canHide = false,
+    this.onShownChanged,
   });
 
   final CatalogInstance instance;
   final String unavailableName;
+  final bool hidden;
+  final bool canHide;
+  final ValueChanged<bool>? onShownChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -185,6 +239,13 @@ class _InstanceCard extends StatelessWidget {
                 ),
               ),
             ),
+            if (canHide)
+              SwitchListTile(
+                key: ValueKey('show:${instance.id}'),
+                title: Text(AppLocalizations.of(context).catalogShowOnHome),
+                value: !hidden,
+                onChanged: onShownChanged,
+              ),
             for (final type in instance.types)
               Card(
                 key: ValueKey(type.deadlineId),

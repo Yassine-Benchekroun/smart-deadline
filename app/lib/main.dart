@@ -17,6 +17,7 @@ import 'notifications/notification_repository.dart';
 import 'notifications/push_registration.dart';
 import 'sync/live_updates.dart';
 import 'update/app_update.dart';
+import 'whats_new/whats_new.dart';
 
 /// The public GitHub repository whose Releases hold new APKs. Builds can
 /// point elsewhere with `--dart-define=UPDATE_REPOSITORY=owner/name`, or turn
@@ -91,6 +92,9 @@ Future<void> main() async {
               canEdit: owner == null || owner.status == AccountStatus.active,
               loadNotifications: notifications.loadPage,
               push: owner == null ? push : null,
+              whatsNew: owner == null
+                  ? SupabaseWhatsNew(supabase.client)
+                  : null,
             ),
       ),
     );

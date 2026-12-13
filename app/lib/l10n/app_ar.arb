@@ -228,5 +228,19 @@
   "savedAccountExpired": "يجب تسجيل الدخول إلى هذا الحساب من جديد.",
   "removeSavedAccount": "إزالة من هذا الهاتف",
   "savedAccountUnknown": "حساب محفوظ",
-  "switchAccountFailed": "تعذّر تبديل الحساب. تحقّق من اتصالك وحاول مرة أخرى."
+  "switchAccountFailed": "تعذّر تبديل الحساب. تحقّق من اتصالك وحاول مرة أخرى.",
+  "catalogShowOnHome": "إظهار في التطبيق",
+  "catalogHideHint": "أوقف أي فئة لا تحتاجها. ستختفي من الشاشة الرئيسية والتقويم إلى أن تعيد تشغيلها من هنا.",
+  "catalogHideFailed": "تعذّر الحفظ. تحقّق من الاتصال وحاول مرة أخرى.",
+  "catalogSettingsSubtitle": "اختر الفئات التي تظهر لك",
+  "dashboardHiddenCategories": "الفئات المخفية: {count}. يمكنك إظهارها من الملف الشخصي ثم الفئات.",
+  "whatsNewTitle": "الجديد",
+  "whatsNewTooltip": "الجديد: {count}",
+  "whatsNewEmpty": "لا جديد منذ آخر زيارة لك.",
+  "whatsNewCategory": "فئة جديدة",
+  "whatsNewSection": "جديد في {category}",
+  "whatsNewFeature": "ميزة جديدة",
+  "whatsNewHiddenNote": "لقد أخفيت هذه الفئة.",
+  "whatsNewShow": "إظهارها",
+  "whatsNewNowShown": "أصبحت ظاهرة من جديد."
 }

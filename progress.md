@@ -23,6 +23,14 @@ The owner’s public GitHub source repository is [Smart Deadline](https://github
 
 Phase 0 produced the planning documents. Phase 1 adds the launch shell and local tooling. Feature tests and the application security audit are later-phase work.
 
+## Hide categories and "What's new" (owner request, 2026-12-13)
+
+- **Hide categories.** *Profile > Categories* now has a **Show in my app** switch on each category. A hidden category disappears from the home screen and calendar, and the home screen says how many are hidden and where to show them again. The choice is saved on the server per account (`app_private.hidden_categories`, `api.set_category_hidden`), so it follows the account on every phone and with Switch account. Hiding changes nothing else: dates, notes, history and reminders stay. An administrator viewing an account still sees all of its categories.
+- **What's new.** A bell in the top right of the home screen shows a badge with the number of new categories, new sections inside existing categories and new features since the account last opened it (`api.whats_new`, `api.mark_whats_new_seen`). Items in a hidden category are still listed, with a **Show it** button. New features are rows in `app_private.announcements` (title and body in en/fr/ar), added by a migration with each release; this release adds one about hiding categories. Brand new accounts start with an empty list; existing accounts see this release's items.
+- **Database.** Migration `20261213160000_hidden_categories_whats_new.sql`, applied to the hosted project on 2026-12-13. It adds `category_instances.created_at` (existing rows count as old) and a `hidden` flag to `catalog_snapshot` and `dashboard_snapshot`; older app versions ignore the flag.
+- **Files.** `app/lib/whats_new/whats_new.dart` (new), `catalog_screen.dart`, `catalog_repository.dart`, `deadline_dashboard.dart`, `deadline_models.dart`, `account_screens.dart`, `main.dart`, the three `.arb` files, `app/test/hidden_categories_test.dart` (new).
+- **Checks.** Flutter 3.47.4 in a Linux container: `flutter analyze` found no issues; `flutter test` passed all 73 tests, including 5 new ones. The migration's queries were run against the hosted database. Not run: an APK build and a check on a real phone.
+
 ## Switch account (owner request, 2026-12-13)
 
 - **Feature.** *My account* (regular users) and *Administration > My account* (administrators) now have **Switch account**. It lists other accounts already signed in on this phone and offers **Sign in with another account**, which shows the normal sign-in screen with **Use an invitation code**. The new account goes through the usual onboarding and administrator MFA steps. A close button returns to the current account. The signed-out sign-in screen also lists accounts saved on the phone, each with **Remove from this phone**.

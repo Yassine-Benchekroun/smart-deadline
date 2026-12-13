@@ -15,6 +15,7 @@ import 'deadline_models.dart';
 import 'deadline_repository.dart';
 import '../sync/live_updates.dart';
 import '../sync/stale_banner.dart';
+import '../whats_new/whats_new.dart';
 
 enum _DashboardTab { home, calendar, notifications, history, profile }
 
@@ -29,6 +30,7 @@ class DeadlineDashboard extends StatefulWidget {
     this.canEdit = true,
     this.loadNotifications,
     this.push,
+    this.whatsNew,
   });
 
   final DeadlineRepository repository;
@@ -36,6 +38,9 @@ class DeadlineDashboard extends StatefulWidget {
 
   /// Present only for the signed-in account's own dashboard.
   final PushRegistrar? push;
+
+  /// The "What's new" bell; only on the signed-in user's own dashboard.
+  final WhatsNewSource? whatsNew;
   final Widget? profile;
   final String? ownerId;
   final String? ownerLabel;
@@ -51,6 +56,26 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
   final _navigator = GlobalKey<NavigatorState>();
   final _calendar = DeadlineCalendarView();
   DashboardSnapshot? _snapshot;
+  var _news = const <WhatsNewItem>[];
+  int _newsRequest = 0;
+
+  /// What the user sees: their own dashboard leaves hidden categories out,
+  /// an administrator looking at an account sees everything.
+  DashboardSnapshot? get _visible =>
+      widget.ownerId == null ? _snapshot?.withoutHidden() : _snapshot;
+
+  Future<void> _loadNews() async {
+    final source = widget.whatsNew;
+    if (source == null) return;
+    final request = ++_newsRequest;
+    try {
+      final news = await source.load();
+      if (mounted && request == _newsRequest) setState(() => _news = news);
+    } catch (_) {
+      // The bell keeps its last state while offline.
+    }
+  }
+
   ({
     DashboardGroup group,
     DashboardDeadline deadline,
@@ -185,6 +210,7 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
   }
 
   Future<void> _reload() async {
+    unawaited(_loadNews());
     final request = ++_request;
     final elapsed = Stopwatch()..start();
     _midnight?.cancel();
@@ -310,7 +336,7 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
     return Scaffold(
       body: switch (_tab) {
         _DashboardTab.calendar => DeadlineCalendar(
-          snapshot: _snapshot,
+          snapshot: _visible,
           loading: _loading,
           view: _calendar,
           banner: _banner,
@@ -337,7 +363,18 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
         ),
         _DashboardTab.profile => widget.profile!,
         _DashboardTab.home => _DashboardHome(
-          snapshot: _snapshot,
+          snapshot: _visible,
+          hiddenCount: widget.ownerId == null ? _snapshot?.hiddenCount ?? 0 : 0,
+          actions: [
+            if (widget.whatsNew case final source?)
+              WhatsNewButton(
+                items: _news,
+                source: source,
+                onChanged: () {
+                  if (mounted) unawaited(_reload());
+                },
+              ),
+          ],
           loading: _loading,
           banner: _banner,
           onReload: _reload,
@@ -384,6 +421,8 @@ class _DashboardHome extends StatelessWidget {
   const _DashboardHome({
     required this.snapshot,
     required this.loading,
+    this.hiddenCount = 0,
+    this.actions = const [],
     this.banner,
     required this.onReload,
     required this.onOpen,
@@ -394,6 +433,8 @@ class _DashboardHome extends StatelessWidget {
 
   final DashboardSnapshot? snapshot;
   final bool loading;
+  final int hiddenCount;
+  final List<Widget> actions;
   final Widget? banner;
   final Future<void> Function() onReload;
   final void Function(DashboardGroup, DashboardDeadline, bool) onOpen;
@@ -410,6 +451,7 @@ class _DashboardHome extends StatelessWidget {
         automaticallyImplyLeading: false,
         leading: onClose == null ? null : BackButton(onPressed: onClose),
         title: Text(labels.dashboardTitle),
+        actions: actions,
       ),
       body: SafeArea(
         child: data == null && loading
@@ -522,7 +564,7 @@ class _DashboardHome extends StatelessWidget {
           ),
         const SizedBox(height: 12),
       ],
-      if (data.groups.isEmpty) Text(labels.dashboardEmpty),
+      if (data.groups.isEmpty && hiddenCount == 0) Text(labels.dashboardEmpty),
       for (final group in data.groups)
         Card(
           margin: const EdgeInsets.only(bottom: 12),
@@ -549,6 +591,19 @@ class _DashboardHome extends StatelessWidget {
                   onDetails: () => onOpen(group, deadline, false),
                   onEdit: canEdit ? () => onOpen(group, deadline, true) : null,
                 ),
+            ],
+          ),
+        ),
+      if (hiddenCount > 0)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              const Icon(Icons.visibility_off_outlined, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(labels.dashboardHiddenCategories(hiddenCount)),
+              ),
             ],
           ),
         ),

@@ -77,6 +77,7 @@ class _AccountPageState extends State<AccountPage> {
               ListTile(
                 leading: const Icon(Icons.category_outlined),
                 title: Text(text.catalogTitle),
+                subtitle: Text(text.catalogSettingsSubtitle),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: openCatalog,
               ),
