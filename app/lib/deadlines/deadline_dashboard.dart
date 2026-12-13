@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../catalog/catalog_icons.dart';
+import '../catalog/catalog_repository.dart';
+import '../catalog/category_copies.dart';
 import '../l10n/l10n.dart';
 import '../notifications/notification_models.dart';
 import '../notifications/notification_screen.dart';
@@ -31,9 +33,14 @@ class DeadlineDashboard extends StatefulWidget {
     this.loadNotifications,
     this.push,
     this.whatsNew,
+    this.copies,
   });
 
   final DeadlineRepository repository;
+
+  /// Adds, renames and removes copies of a category, such as a second car.
+  /// Only on the signed-in user's own dashboard.
+  final CategoryCopyEditor? copies;
   final NotificationPageLoader? loadNotifications;
 
   /// Present only for the signed-in account's own dashboard.
@@ -287,6 +294,19 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
     );
   }
 
+  /// For categories with several copies, the copy each deadline belongs to,
+  /// so history can say "Insurance · Clio" rather than just "Insurance".
+  Map<String, String> _copyLabels(String language) {
+    final groups = _snapshot?.groups ?? const <DashboardGroup>[];
+    final counts = copyCounts(groups);
+    return {
+      for (final group in groups)
+        if ((counts[group.templateId] ?? 0) > 1)
+          if (group.nameFor(language) case final name?)
+            for (final deadline in group.deadlines) deadline.id: name,
+    };
+  }
+
   @override
   Widget build(BuildContext context) => PopScope<Object?>(
     canPop:
@@ -351,6 +371,9 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
             for (final group in _snapshot?.groups ?? <DashboardGroup>[])
               for (final deadline in group.deadlines) deadline.id: deadline,
           },
+          categoryLabels: _copyLabels(
+            Localizations.localeOf(context).languageCode,
+          ),
           onClose: widget.onClose == null ? null : _back,
         ),
         _DashboardTab.notifications => NotificationHistoryScreen(
@@ -364,6 +387,11 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
         _DashboardTab.profile => widget.profile!,
         _DashboardTab.home => _DashboardHome(
           snapshot: _visible,
+          all: _snapshot,
+          copies: widget.canEdit ? widget.copies : null,
+          onCopiesChanged: () {
+            if (mounted) unawaited(_reload());
+          },
           hiddenCount: widget.ownerId == null ? _snapshot?.hiddenCount ?? 0 : 0,
           actions: [
             if (widget.whatsNew case final source?)
@@ -422,6 +450,9 @@ class _DashboardHome extends StatelessWidget {
   const _DashboardHome({
     required this.snapshot,
     required this.loading,
+    this.all,
+    this.copies,
+    this.onCopiesChanged,
     this.hiddenCount = 0,
     this.actions = const [],
     this.banner,
@@ -433,6 +464,11 @@ class _DashboardHome extends StatelessWidget {
   });
 
   final DashboardSnapshot? snapshot;
+
+  /// Every category, hidden ones included, to count copies.
+  final DashboardSnapshot? all;
+  final CategoryCopyEditor? copies;
+  final VoidCallback? onCopiesChanged;
   final bool loading;
   final int hiddenCount;
   final List<Widget> actions;
@@ -494,6 +530,10 @@ class _DashboardHome extends StatelessWidget {
   List<Widget> _groups(BuildContext context, DashboardSnapshot data) {
     final labels = context.l10n;
     final language = Localizations.localeOf(context).languageCode;
+    final copiesPerCategory = _copyCounts;
+    final addable = copies == null
+        ? const <CopyableCategory>[]
+        : _addable(language);
     final counts = {for (final status in DeadlineStatus.values) status: 0};
     final attention = <({DashboardGroup group, DashboardDeadline deadline})>[];
     for (final group in data.groups) {
@@ -576,9 +616,12 @@ class _DashboardHome extends StatelessWidget {
             title: Text(
               group.nameFor(language) ?? labels.catalogNameUnavailable,
             ),
+            subtitle: _categoryLine(group, language),
             childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
             expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (copies case final editor?)
+                _copyActions(context, editor, group, counts: copiesPerCategory),
               if (group.deadlines.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(12),
@@ -595,6 +638,16 @@ class _DashboardHome extends StatelessWidget {
             ],
           ),
         ),
+      if (copies case final editor? when addable.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: OutlinedButton.icon(
+            key: const ValueKey('add-copy'),
+            icon: const Icon(Icons.add),
+            label: Text(labels.copyAddAnother),
+            onPressed: () => _add(context, editor, addable),
+          ),
+        ),
       if (hiddenCount > 0)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -609,6 +662,110 @@ class _DashboardHome extends StatelessWidget {
           ),
         ),
     ];
+  }
+
+  Map<String?, int> get _copyCounts =>
+      copyCounts((all ?? snapshot)?.groups ?? const []);
+
+  /// One entry per category the user has, to add another copy of it.
+  List<CopyableCategory> _addable(String language) {
+    final seen = <String>{};
+    return [
+      for (final group in (all ?? snapshot)?.groups ?? <DashboardGroup>[])
+        if (group.templateId case final id? when seen.add(id))
+          CopyableCategory(
+            templateId: id,
+            icon: group.icon,
+            name:
+                group.categoryNameFor(language) ??
+                group.nameFor(language) ??
+                '',
+          ),
+    ];
+  }
+
+  /// Under a renamed copy, the category it belongs to ("Vehicle").
+  Widget? _categoryLine(DashboardGroup group, String language) {
+    if (!group.customName) return null;
+    final category = group.categoryNameFor(language);
+    if (category == null || category == group.nameFor(language)) return null;
+    return Text(category);
+  }
+
+  Future<void> _add(
+    BuildContext context,
+    CategoryCopyEditor editor,
+    List<CopyableCategory> addable, {
+    String? templateId,
+  }) async {
+    final name = await showAddCopyDialog(
+      context,
+      editor: editor,
+      categories: addable,
+      initialTemplateId: templateId,
+    );
+    if (name == null || !context.mounted) return;
+    onCopiesChanged?.call();
+    ScaffoldMessenger.maybeOf(context)
+      ?..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(context.l10n.copyAdded(name))));
+  }
+
+  Widget _copyActions(
+    BuildContext context,
+    CategoryCopyEditor editor,
+    DashboardGroup group, {
+    required Map<String?, int> counts,
+  }) {
+    final labels = context.l10n;
+    final language = Localizations.localeOf(context).languageCode;
+    final name = group.nameFor(language) ?? labels.catalogNameUnavailable;
+    return Wrap(
+      spacing: 4,
+      children: [
+        TextButton.icon(
+          key: ValueKey('rename:${group.id}'),
+          icon: const Icon(Icons.edit_outlined, size: 18),
+          label: Text(labels.copyRename),
+          onPressed: () async {
+            final saved = await showRenameCopyDialog(
+              context,
+              editor: editor,
+              instanceId: group.id,
+              currentName: name,
+            );
+            if (saved != null) onCopiesChanged?.call();
+          },
+        ),
+        if (group.templateId case final templateId?)
+          TextButton.icon(
+            key: ValueKey('add-like:${group.id}'),
+            icon: const Icon(Icons.add, size: 18),
+            label: Text(labels.copyAddAnother),
+            onPressed: () => _add(
+              context,
+              editor,
+              _addable(language),
+              templateId: templateId,
+            ),
+          ),
+        if ((counts[group.templateId] ?? 0) > 1)
+          TextButton.icon(
+            key: ValueKey('remove:${group.id}'),
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: Text(labels.copyRemove),
+            onPressed: () async {
+              final removed = await confirmRemoveCopy(
+                context,
+                editor: editor,
+                instanceId: group.id,
+                name: name,
+              );
+              if (removed) onCopiesChanged?.call();
+            },
+          ),
+      ],
+    );
   }
 
   Widget _metric(
@@ -738,4 +895,14 @@ class _DateValue extends StatelessWidget {
       Text(value, textDirection: TextDirection.ltr),
     ],
   );
+}
+
+/// How many copies the user has of each category.
+Map<String?, int> copyCounts(Iterable<DashboardGroup> groups) {
+  final counts = <String?, int>{};
+  for (final group in groups) {
+    if (group.templateId == null) continue;
+    counts.update(group.templateId, (count) => count + 1, ifAbsent: () => 1);
+  }
+  return counts;
 }
