@@ -1,67 +1,118 @@
 # Smart Deadline
 
-Smart Deadline is an Android-first Flutter project for household, vehicle, personal and university deadlines in Morocco. It will provide remotely managed categories, secure accounts, automatic renewal dates, a calendar and localized phone reminders.
+Smart Deadline is an Android app that keeps track of the deadlines that matter in everyday life in Morocco: car insurance and technical inspection, household bills and contracts, ID and passport renewals, university dates and more. It works out the next renewal date for you, shows everything on a calendar and a dashboard, and reminds you on your phone before a deadline is missed.
 
-## Project status
+The app is available in **English, French and Arabic** (with right-to-left layout).
 
-The repository contains the Flutter launch shell, the local Supabase configuration and a GitHub Actions workflow. Check [progress.md](progress.md) for Phase 1 results. Feature implementation and hosted deployment are later phases.
+## Features
 
-The online backend will use hosted Supabase. GitHub Pages is a later option for a static project page or approved APK download links. See the [deployment plan](deployment.md).
+- **Invite-only accounts.** Nobody can sign up on their own. An administrator sends an invitation, and the person joins with an invitation code, chooses a password and completes a short onboarding.
+- **Administrator area with two-step sign-in.** Administrators must use TOTP multi-factor authentication (an authenticator app such as Google Authenticator). They manage accounts, deadline categories, default reminder rules and can see an overview and an activity log.
+- **Deadlines calendar and dashboard.** A dashboard groups deadlines into overdue, due soon and later. A month calendar shows every due date. Each deadline keeps its history of renewals, and renewing one fills in the next date automatically.
+- **Phone reminders.** Push notifications (Firebase Cloud Messaging) are planned on the server and sent ahead of each deadline according to reminder rules. A notification history is kept in the app.
+- **Live updates.** Changes made on one phone or by an administrator appear on the other devices right away, with an offline banner when the connection drops.
+- **In-app updates.** A round update button lights up when a newer version is published on GitHub Releases. One tap downloads and installs it.
+- **Switch account.** Several accounts can be signed in on the same phone and you can switch between them from the settings, without typing the password again. No password is ever stored.
+- **Encrypted notes.** Personal notes on deadlines and renewals are encrypted at rest in the database with AES-256. The key is held in Supabase Vault.
+- **Security by default.** Row-level security on every table, sessions kept in the phone's secure storage, and an automatic secret scan on every push to this repository.
 
 ## Tech stack
 
-Flutter (Dart) · Supabase (PostgreSQL, TypeScript functions) · GitHub Actions
+| Part | Technology |
+| --- | --- |
+| Mobile app | Flutter (Dart), Material 3 |
+| Backend | Supabase: PostgreSQL with row-level security, Auth, Realtime, Vault, Cron |
+| Server functions | Supabase Edge Functions (TypeScript) |
+| Notifications | Firebase Cloud Messaging |
+| CI | GitHub Actions (tests, analysis, Gitleaks secret scan) |
+| App updates | GitHub Releases |
 
-## Local development
+## Project structure
 
-Use Flutter 3.47.4 with Dart 3.13.3 and the Android SDK Platform 36, Build-Tools 36.0.0, NDK 28.2.13676358 and CMake 3.22.1. Use a compatible JDK such as Android Studio's bundled JDK 25. From the project root in PowerShell:
-
-```powershell
-Set-Location app
-flutter pub get --enforce-lockfile
-dart format --output=none --set-exit-if-changed lib test
-flutter analyze --no-pub
-flutter test --no-pub
-flutter build apk --debug --no-pub
+```
+app/                Flutter application (lib/, test/, android/)
+supabase/
+  migrations/       Database schema, permissions and server logic
+  functions/        Edge Functions: notification worker, account admin
+  templates/        Invitation and password-recovery emails
+  tests/            Backend test suites
+tool/               publish-update script for new app releases
+.github/workflows/  Continuous integration and secret scan
+*.md                Requirements, architecture, security and deployment notes
 ```
 
-Run `flutter run` from `app` with an Android emulator or authorized device. Android debug and profile use `ma.smartdeadline.app.dev`. The local release ID is `ma.smartdeadline.app`, pending owner confirmation before Firebase registration and release signing.
+## Getting started
 
-For an authorized development project over HTTPS, pass its publishable client settings from `app/`.
+### Requirements
 
-```powershell
-flutter run --dart-define=SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+- Flutter 3.47.4 or newer (Dart 3.13.3) — see `.flutter-version`
+- Android SDK (Platform 36) and a JDK, for example the one bundled with Android Studio
+- A Supabase project (the free plan is enough)
+- Optionally, a Firebase project for push notifications
+- Node 24 and Docker Desktop, only if you want to run Supabase locally
+
+### 1. Set up the backend
+
+Create a Supabase project, then apply the database migrations and deploy the two Edge Functions from the project root:
+
+```bash
+npx supabase link --project-ref YOUR_PROJECT_REF
+npx supabase db push
+npx supabase functions deploy notification-worker
+npx supabase functions deploy account-admin
 ```
 
-To receive phone reminders, also pass the development Firebase app's client identifiers. These are client values, not secrets, but keep them out of Git.
+Server keys (service role key, Firebase service account, worker secret) are set as **Supabase secrets**, never in the code. The full step-by-step guide, including the first administrator, email templates and the reminder schedule, is in [deployment.md](deployment.md).
 
-```powershell
-flutter run --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_PUBLISHABLE_KEY=... --dart-define=FIREBASE_API_KEY=... --dart-define=FIREBASE_APP_ID=... --dart-define=FIREBASE_SENDER_ID=... --dart-define=FIREBASE_PROJECT_ID=...
+### 2. Run the app
+
+From the `app` folder, pass your project's public client settings:
+
+```bash
+cd app
+flutter pub get
+flutter run \
+  --dart-define=SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co \
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
 ```
 
-The [authentication setup](deployment.md#phase-3-authentication-setup) covers invitation and recovery templates, the first administrator, and SMTP.
+For push notifications, also add `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_SENDER_ID` and `FIREBASE_PROJECT_ID` as `--dart-define` values. These are public client identifiers, but keep them out of Git anyway.
 
-For local Supabase, install Node 24 and start Docker Desktop. On Windows, set **Settings → Resources → Network → Port binding behavior → Localhost only** before starting Supabase. Docker Desktop can publish to all interfaces despite a bridge's loopback setting. From the project root, create the bridge once and then run the pinned CLI.
+### 3. Build an APK
 
-```powershell
-npm ci --ignore-scripts
-$env:SUPABASE_TELEMETRY_DISABLED = '1'
-$env:SUPABASE_NO_UPDATE_NOTIFIER = '1'
-npx --no-install supabase config validate
-docker network create -o com.docker.network.bridge.host_binding_ipv4=127.0.0.1 smart-deadline-local-loopback
-npx --no-install supabase start --network-id smart-deadline-local-loopback
+```bash
+cd app
+flutter build apk --release \
+  --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_PUBLISHABLE_KEY=...
 ```
 
-On Windows, verify the listeners with `Get-NetTCPConnection -State Listen -LocalPort 54321,54322,54323,54324`. Stop this project with `npx --no-install supabase stop` if any of its ports listen beyond loopback. Keep local credentials and the CLI startup output private. [Flutter Android setup](https://docs.flutter.dev/platform-integration/android/setup) · [Supabase local development](https://supabase.com/docs/guides/local-development) · [Docker Desktop port binding](https://docs.docker.com/desktop/features/networking/)
+The APK is written to `app/build/app/outputs/flutter-apk/app-release.apk`.
 
-### Isolated backend checks
+### 4. Publish an update to phones
 
-For container-internal checks, start a disposable `node:24.20.0-bookworm-slim` container as the `node` user on a dedicated bridge. Use zero published ports and no host mounts. Copy `package.json`, `package-lock.json`, and `supabase/config.jsonc` into a writable directory inside the container. Run `npm ci --ignore-scripts` and use the pinned CLI's native Linux runtime with `SUPABASE_EXPERIMENTAL_STACK=1`. Run queries and API checks inside the container and remove it and its bridge afterward. [Verified commands and results](progress.md#phase-1-runtime-verification-completed-on-2026-12-03) · [Supabase native runtime](https://supabase.com/docs/guides/local-development/docker-and-native-runtimes)
+On Windows, double-click `tool\publish-update.bat`. It raises the version number, builds the APK and publishes it as a GitHub Release. Phones that already have the app will see the update button light up. Always build on the same computer, because Android only accepts an update signed with the same key.
 
-## Where to start
+## Running the checks
 
-- [Requirements](requirements.md) and [development instructions](AGENTS.md) define scope and working rules.
-- [Architecture](architecture.md), [data model and permissions](database.md) and [security](security.md) describe implementation boundaries and safeguards.
-- [Notifications](notifications.md), [localization](translations.md) and [tests](tests.md) give behavior, edge cases and acceptance criteria.
-- [Roadmap](roadmap.md) and [Codex prompts](new_commands.md) support work one requested phase at a time.
-- [Owner setup and release plan](deployment.md) lists accounts, manual actions and cost checks. Keep credentials and private signing material out of the repo and chat.
+```bash
+cd app
+flutter analyze
+flutter test
+```
+
+Backend test commands and expected results are described in [tests.md](tests.md).
+
+## Documentation
+
+- [Requirements](requirements.md) — what the app must do
+- [Architecture](architecture.md) — how the app and backend fit together
+- [Database and permissions](database.md)
+- [Security](security.md) — access rules, encryption and secret handling
+- [Notifications](notifications.md) — reminder planning and delivery
+- [Translations](translations.md)
+- [Deployment](deployment.md) — owner setup and release steps
+- [Progress](progress.md) — what is done and what is verified
+
+## Security
+
+Do not commit passwords, keys, `.env` files, keystores or service-account files. They are ignored by Git and every push is scanned automatically. If you find a security problem, please contact the repository owner privately instead of opening a public issue.
