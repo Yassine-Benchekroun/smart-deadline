@@ -311,5 +311,40 @@
   "savedAccountExpired": "That account needs to sign in again.",
   "removeSavedAccount": "Remove from this phone",
   "savedAccountUnknown": "Saved account",
-  "switchAccountFailed": "Could not switch accounts. Check your connection and try again."
+  "switchAccountFailed": "Could not switch accounts. Check your connection and try again.",
+  "catalogShowOnHome": "Show in my app",
+  "catalogHideHint": "Switch off any category you don't need. It disappears from your home screen and calendar until you switch it back on here.",
+  "catalogHideFailed": "Couldn't save. Check your connection and try again.",
+  "catalogSettingsSubtitle": "Choose which categories you see",
+  "dashboardHiddenCategories": "Hidden categories: {count}. Show them again in Profile, then Categories.",
+  "whatsNewTitle": "What's new",
+  "whatsNewTooltip": "What's new: {count}",
+  "whatsNewEmpty": "Nothing new since you last looked.",
+  "whatsNewCategory": "New category",
+  "whatsNewSection": "New in {category}",
+  "whatsNewFeature": "New feature",
+  "whatsNewHiddenNote": "You hid this category.",
+  "whatsNewShow": "Show it",
+  "whatsNewNowShown": "It's shown again.",
+  "@dashboardHiddenCategories": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@whatsNewTooltip": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@whatsNewSection": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  }
 }

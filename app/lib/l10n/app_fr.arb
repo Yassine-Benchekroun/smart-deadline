@@ -228,5 +228,19 @@
   "savedAccountExpired": "Ce compte doit se reconnecter.",
   "removeSavedAccount": "Retirer de ce téléphone",
   "savedAccountUnknown": "Compte enregistré",
-  "switchAccountFailed": "Impossible de changer de compte. Vérifiez votre connexion et réessayez."
+  "switchAccountFailed": "Impossible de changer de compte. Vérifiez votre connexion et réessayez.",
+  "catalogShowOnHome": "Afficher dans l’application",
+  "catalogHideHint": "Désactivez les catégories dont vous n’avez pas besoin. Elles disparaissent de l’accueil et du calendrier jusqu’à ce que vous les réactiviez ici.",
+  "catalogHideFailed": "Enregistrement impossible. Vérifiez votre connexion et réessayez.",
+  "catalogSettingsSubtitle": "Choisissez les catégories affichées",
+  "dashboardHiddenCategories": "Catégories masquées : {count}. Réaffichez-les dans Profil, puis Catégories.",
+  "whatsNewTitle": "Nouveautés",
+  "whatsNewTooltip": "Nouveautés : {count}",
+  "whatsNewEmpty": "Rien de nouveau depuis votre dernière visite.",
+  "whatsNewCategory": "Nouvelle catégorie",
+  "whatsNewSection": "Nouveau dans {category}",
+  "whatsNewFeature": "Nouvelle fonctionnalité",
+  "whatsNewHiddenNote": "Vous avez masqué cette catégorie.",
+  "whatsNewShow": "L’afficher",
+  "whatsNewNowShown": "Elle est de nouveau affichée."
 }

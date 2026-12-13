@@ -19,9 +19,26 @@ class DashboardSnapshot {
       );
 
   final DateTime today;
+
+  /// Every category, including ones the user hid.
   final List<DashboardGroup> groups;
   final DateTime? serverNow;
   final DateTime? nextDayAt;
+
+  /// Categories the user hid in Settings.
+  int get hiddenCount => groups.where((group) => group.hidden).length;
+
+  /// The same snapshot without the categories the user hid.
+  DashboardSnapshot withoutHidden() => hiddenCount == 0
+      ? this
+      : DashboardSnapshot(
+          today: today,
+          groups: groups
+              .where((group) => !group.hidden)
+              .toList(growable: false),
+          serverNow: serverNow,
+          nextDayAt: nextDayAt,
+        );
 }
 
 class DashboardGroup {
@@ -30,11 +47,13 @@ class DashboardGroup {
     required this.icon,
     required this.names,
     required this.deadlines,
+    this.hidden = false,
   });
 
   factory DashboardGroup.fromJson(Map<String, dynamic> json) => DashboardGroup(
     id: json['id'] as String,
     icon: json['icon'] as String?,
+    hidden: json['hidden'] == true,
     names: Map<String, String>.from(json['names'] as Map),
     deadlines: (json['types'] as List<dynamic>)
         .map((row) => DashboardDeadline.fromJson(row as Map<String, dynamic>))
@@ -45,6 +64,9 @@ class DashboardGroup {
   final String? icon;
   final Map<String, String> names;
   final List<DashboardDeadline> deadlines;
+
+  /// Hidden by the user from home, calendar and reminders lists.
+  final bool hidden;
 
   String? nameFor(String languageCode) => _nameFor(names, languageCode);
 }
