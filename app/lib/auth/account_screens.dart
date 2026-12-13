@@ -19,6 +19,7 @@ class AccountPage extends StatefulWidget {
     required this.savingLanguage,
     this.back,
     this.onOpenCatalog,
+    this.onSwitchAccount,
   });
 
   final AuthRepository repository;
@@ -28,6 +29,7 @@ class AccountPage extends StatefulWidget {
   final bool savingLanguage;
   final VoidCallback? back;
   final VoidCallback? onOpenCatalog;
+  final VoidCallback? onSwitchAccount;
 
   @override
   State<AccountPage> createState() => _AccountPageState();
@@ -103,6 +105,14 @@ class _AccountPageState extends State<AccountPage> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _open(_AccountView.remove),
             ),
+            if (widget.onSwitchAccount case final switchAccount?)
+              ListTile(
+                key: const ValueKey('switch-account'),
+                leading: const Icon(Icons.switch_account_outlined),
+                title: Text(text.switchAccount),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: switchAccount,
+              ),
           ],
         ),
         _AccountView.name => AuthForm(
@@ -216,6 +226,7 @@ class AdminAccountsPage extends StatefulWidget {
     required this.savingLanguage,
     this.onOpenCatalog,
     this.onOpenDeadlines,
+    this.onSwitchAccount,
   });
 
   final AuthRepository repository;
@@ -225,6 +236,7 @@ class AdminAccountsPage extends StatefulWidget {
   final bool savingLanguage;
   final VoidCallback? onOpenCatalog;
   final ValueChanged<AccountSummary>? onOpenDeadlines;
+  final VoidCallback? onSwitchAccount;
 
   @override
   State<AdminAccountsPage> createState() => _AdminAccountsPageState();
@@ -518,6 +530,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage>
         identity: widget.identity,
         signOut: widget.signOut,
         back: _reload,
+        onSwitchAccount: widget.onSwitchAccount,
         onLanguageChanged: widget.onLanguageChanged,
         savingLanguage: widget.savingLanguage,
       );

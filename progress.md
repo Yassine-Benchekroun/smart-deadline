@@ -23,6 +23,13 @@ The owner’s public GitHub source repository is [Smart Deadline](https://github
 
 Phase 0 produced the planning documents. Phase 1 adds the launch shell and local tooling. Feature tests and the application security audit are later-phase work.
 
+## Switch account (owner request, 2026-12-13)
+
+- **Feature.** *My account* (regular users) and *Administration > My account* (administrators) now have **Switch account**. It lists other accounts already signed in on this phone and offers **Sign in with another account**, which shows the normal sign-in screen with **Use an invitation code**. The new account goes through the usual onboarding and administrator MFA steps. A close button returns to the current account. The signed-out sign-in screen also lists accounts saved on the phone, each with **Remove from this phone**.
+- **Security.** Only the other account's refresh token, email and role are kept, in `flutter_secure_storage` under the project-scoped prefix, at most five accounts. No password is stored. Switching first removes this device's push binding for the account being left (the same cleanup as sign-out), so reminders follow the account in use. An expired or revoked saved sign-in is dropped and the app returns to the previous account; a network failure keeps it. *Remove from this phone* revokes that session on the server through a separate memory-only Auth client. Sign-out removes the signed-out account from the list. *Forgot password?* stays on the signed-out screen only, because recovery marks the phone's session.
+- **Files.** `app/lib/auth/switch_account.dart` (new), `auth_gate.dart`, `auth_repository.dart`, `secure_session_store.dart`, `account_screens.dart`, the three `.arb` files, `app/test/switch_account_test.dart` (new), `app/test/auth_storage_test.dart`.
+- **Checks.** Flutter 3.50.3 in a Linux container: `flutter analyze` reported no errors or warnings (only existing `material.dart` deprecation notices); `flutter test` passed all 57 tests, including 5 new switch-account widget tests and 1 secure-storage test. Not run: an APK build and a test against the hosted Supabase project on a real phone.
+
 ## In-app update button (2026-12-13)
 
 - Added `lib/update/`: a GitHub Releases lookup (tag ends with the build number, one `.apk` from this repository only), a download with size check and progress, and an `AppUpdater` state machine. A round button over every screen lights up for a newer build, shows download progress, opens the install-permission page once, and hands the APK to the Android installer. The button is dark when the app is current. English, French and Arabic strings added.

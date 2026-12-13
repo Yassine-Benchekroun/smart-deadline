@@ -102,6 +102,15 @@ class LifecycleAction {
   bool get completed => state == 'completed';
 }
 
+/// Another account that stays signed in on this device.
+class SavedAccount {
+  const SavedAccount({required this.userId, required this.role, this.email});
+
+  final String userId;
+  final String? email;
+  final AccountRole role;
+}
+
 class TotpSetup {
   const TotpSetup(this.id, this.secret);
 
@@ -125,6 +134,22 @@ abstract interface class AuthRepository {
   Future<TotpSetup> enrollTotp();
   Future<void> verifyTotp(String factorId, String code);
   Future<void> signOut();
+
+  /// Accounts other than the current one that this device can switch to.
+  Future<List<SavedAccount>> savedAccounts();
+
+  /// Keeps the current account signed in on the device before another
+  /// account signs in, and stops this device's reminders for it.
+  Future<void> keepCurrentAccount();
+
+  /// Returns to the current account after adding another one was cancelled.
+  Future<void> resumeCurrentAccount();
+
+  /// Makes a saved account the current one; the previous one stays saved.
+  Future<void> switchAccount(String userId);
+
+  /// Signs a saved account out on the server and removes it from the device.
+  Future<void> removeSavedAccount(String userId);
   Future<List<AccountSummary>> listAccounts(String search);
   Future<List<LifecycleAction>> unfinishedActions();
   Future<void> updateAccountName(String userId, String? name);
@@ -147,6 +172,7 @@ class SupabaseAuthRepository implements AuthRepository {
   final Future<void> Function()? beforeSignOut;
   final Map<String, String> _unconfirmedRequests = {};
   int _signOutGeneration = 0;
+  AccountIdentity? _identity;
   GoTrueClient get _auth => _client.auth;
 
   @override
@@ -179,6 +205,7 @@ class SupabaseAuthRepository implements AuthRepository {
       if (identity.userId != _auth.currentUser?.id) {
         throw const FormatException('Session identity changed');
       }
+      _identity = identity;
       return SessionRoute(identity: identity);
     } on PostgrestException catch (error) {
       if (error.code != '42501') rethrow;
@@ -192,17 +219,22 @@ class SupabaseAuthRepository implements AuthRepository {
   @override
   Future<void> signIn(String email, String password) async {
     await _storage.clearRecovery();
-    await _auth.signInWithPassword(email: email.trim(), password: password);
+    final response = await _auth.signInWithPassword(
+      email: email.trim(),
+      password: password,
+    );
+    await _forgetSaved(response.user?.id);
   }
 
   @override
   Future<void> acceptInvitation(String email, String code) async {
     await _storage.clearRecovery();
-    await _auth.verifyOTP(
+    final response = await _auth.verifyOTP(
       email: email.trim(),
       token: code.trim(),
       type: OtpType.invite,
     );
+    await _forgetSaved(response.user?.id);
   }
 
   @override
@@ -321,6 +353,7 @@ class SupabaseAuthRepository implements AuthRepository {
   Future<void> signOut() async {
     _signOutGeneration++;
     _unconfirmedRequests.clear();
+    await _forgetSaved(_auth.currentUser?.id);
     try {
       if (_auth.currentSession != null) await beforeSignOut?.call();
     } catch (_) {}
@@ -329,6 +362,103 @@ class SupabaseAuthRepository implements AuthRepository {
     } finally {
       await _storage.removePersistedSession();
       await _storage.clearRecovery();
+    }
+  }
+
+  Future<void> _forgetSaved(String? userId) async {
+    if (userId != null) await _storage.forgetAccount(userId);
+  }
+
+  @override
+  Future<List<SavedAccount>> savedAccounts() async {
+    final current = _auth.currentUser?.id;
+    final saved = await _storage.savedAccounts();
+    return [
+      for (final MapEntry(key: userId, value: account) in saved.entries)
+        if (userId != current)
+          SavedAccount(
+            userId: userId,
+            email: account['email'] as String?,
+            role: account['role'] == AccountRole.admin.name
+                ? AccountRole.admin
+                : AccountRole.user,
+          ),
+    ].reversed.toList(growable: false);
+  }
+
+  @override
+  Future<void> keepCurrentAccount() async {
+    final session = _auth.currentSession;
+    final token = session?.refreshToken;
+    if (session == null || token == null || token.isEmpty) return;
+    final identity = _identity?.userId == session.user.id ? _identity : null;
+    await _storage.saveAccount(session.user.id, {
+      'email': session.user.email,
+      'role': (identity?.role ?? AccountRole.user).name,
+      'refresh_token': token,
+    });
+    _unconfirmedRequests.clear();
+    // Reminders follow the account in use; the next account registers again.
+    try {
+      await beforeSignOut?.call();
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> resumeCurrentAccount() => _forgetSaved(_auth.currentUser?.id);
+
+  @override
+  Future<void> switchAccount(String userId) async {
+    final target = (await _storage.savedAccounts())[userId];
+    final token = target?['refresh_token'] as String?;
+    if (token == null) throw const FormatException('Account not saved');
+    final previous = _auth.currentSession?.refreshToken;
+    await keepCurrentAccount();
+    await _storage.clearRecovery();
+    _signOutGeneration++;
+    try {
+      final response = await _auth.setSession(token);
+      if (response.user?.id != userId) {
+        throw const FormatException('The saved account changed');
+      }
+      await _forgetSaved(userId);
+    } catch (error) {
+      // An expired or revoked saved sign-in is dropped; a network failure
+      // keeps it for a later try. Either way the previous account returns.
+      if (error is FormatException ||
+          (error is AuthException && error is! AuthRetryableFetchException)) {
+        await _forgetSaved(userId);
+      }
+      if (previous != null && _auth.currentSession?.refreshToken != previous) {
+        try {
+          await _auth.setSession(previous);
+        } catch (_) {}
+      }
+      await _forgetSaved(_auth.currentUser?.id);
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> removeSavedAccount(String userId) async {
+    final saved = (await _storage.savedAccounts())[userId];
+    await _forgetSaved(userId);
+    final token = saved?['refresh_token'] as String?;
+    if (token == null) return;
+    // Revoke that account's session on the server without touching the
+    // current one: a separate, memory-only client uses the saved token.
+    final other = GoTrueClient(
+      url: Uri.parse(_client.rest.url).replace(path: '/auth/v1').toString(),
+      headers: {..._client.rest.headers}..remove('Authorization'),
+      autoRefreshToken: false,
+    );
+    try {
+      await other.setSession(token);
+      await other.signOut();
+    } catch (_) {
+      // Offline or already expired: the token is gone from this device anyway.
+    } finally {
+      other.dispose();
     }
   }
 

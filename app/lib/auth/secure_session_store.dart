@@ -18,6 +18,10 @@ class SecureSessionStore extends LocalStorage implements GotrueAsyncStorage {
 
   String get _session => '$_prefix:session';
   String get _recovery => '$_prefix:recovery';
+  String get _accounts => '$_prefix:accounts';
+
+  /// At most this many other accounts stay signed in on the device.
+  static const maxSavedAccounts = 5;
 
   @override
   Future<void> initialize() async {
@@ -58,4 +62,48 @@ class SecureSessionStore extends LocalStorage implements GotrueAsyncStorage {
       _storage.write(key: _recovery, value: userId);
 
   Future<void> clearRecovery() => _storage.delete(key: _recovery);
+
+  /// Other accounts that stay signed in on this device for quick switching.
+  /// Each entry keeps only that account's refresh token, email and role
+  /// (never a password) in the platform's encrypted storage, keyed by the
+  /// account's user id.
+  Future<Map<String, Map<String, dynamic>>> savedAccounts() async {
+    final raw = await _storage.read(key: _accounts);
+    if (raw == null) return {};
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return {
+        for (final entry in decoded.entries)
+          if (entry.value case final Map<String, dynamic> value
+              when value['refresh_token'] is String)
+            entry.key: value,
+      };
+    } catch (_) {
+      await _storage.delete(key: _accounts);
+      return {};
+    }
+  }
+
+  Future<void> saveAccount(String userId, Map<String, dynamic> account) async {
+    final accounts = await savedAccounts()
+      ..remove(userId);
+    final kept = accounts.entries.toList();
+    while (kept.length >= maxSavedAccounts) {
+      kept.removeAt(0);
+    }
+    await _writeAccounts({
+      for (final entry in kept) entry.key: entry.value,
+      userId: account,
+    });
+  }
+
+  Future<void> forgetAccount(String userId) async {
+    final accounts = await savedAccounts();
+    if (accounts.remove(userId) != null) await _writeAccounts(accounts);
+  }
+
+  Future<void> _writeAccounts(Map<String, Map<String, dynamic>> accounts) =>
+      accounts.isEmpty
+      ? _storage.delete(key: _accounts)
+      : _storage.write(key: _accounts, value: jsonEncode(accounts));
 }
