@@ -287,5 +287,19 @@
   "auditRuleRemoved": "Reminder rule removed",
   "auditRuleSaved": "Reminder rule saved",
   "auditOnboardingCompleted": "Account activated",
-  "auditOwnerBootstrap": "First administrator created"
+  "auditOwnerBootstrap": "First administrator created",
+  "updateAvailable": "A new version is ready. Tap to update.",
+  "updateDownloading": "Downloading update, {percent}%",
+  "updateAllowInstall": "Allow Smart Deadline to install updates, then tap the button again.",
+  "updateInstalling": "Opening the installer",
+  "updateFailed": "The update could not be completed. Check your connection and try again.",
+  "updateChecking": "Checking for updates",
+  "updateUpToDate": "You have the latest version.",
+  "@updateDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  }
 }

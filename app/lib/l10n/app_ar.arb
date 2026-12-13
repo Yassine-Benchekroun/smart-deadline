@@ -211,5 +211,12 @@
   "auditRuleRemoved": "حذف قاعدة تذكير",
   "auditRuleSaved": "حفظ قاعدة تذكير",
   "auditOnboardingCompleted": "تفعيل الحساب",
-  "auditOwnerBootstrap": "إنشاء أول مسؤول"
+  "auditOwnerBootstrap": "إنشاء أول مسؤول",
+  "updateAvailable": "إصدار جديد جاهز. اضغط للتحديث.",
+  "updateDownloading": "جارٍ تنزيل التحديث، {percent}٪",
+  "updateAllowInstall": "اسمح لتطبيق Smart Deadline بتثبيت التحديثات، ثم اضغط على الزر مرة أخرى.",
+  "updateInstalling": "جارٍ فتح أداة التثبيت",
+  "updateFailed": "تعذّر إكمال التحديث. تحقّق من اتصالك وحاول مرة أخرى.",
+  "updateChecking": "جارٍ البحث عن تحديثات",
+  "updateUpToDate": "لديك أحدث إصدار."
 }

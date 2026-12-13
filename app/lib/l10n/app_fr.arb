@@ -211,5 +211,12 @@
   "auditRuleRemoved": "Règle de rappel supprimée",
   "auditRuleSaved": "Règle de rappel enregistrée",
   "auditOnboardingCompleted": "Compte activé",
-  "auditOwnerBootstrap": "Premier administrateur créé"
+  "auditOwnerBootstrap": "Premier administrateur créé",
+  "updateAvailable": "Une nouvelle version est prête. Touchez pour mettre à jour.",
+  "updateDownloading": "Téléchargement de la mise à jour, {percent} %",
+  "updateAllowInstall": "Autorisez Smart Deadline à installer des mises à jour, puis touchez à nouveau le bouton.",
+  "updateInstalling": "Ouverture du programme d'installation",
+  "updateFailed": "La mise à jour n'a pas pu aboutir. Vérifiez votre connexion et réessayez.",
+  "updateChecking": "Recherche de mises à jour",
+  "updateUpToDate": "Vous avez la dernière version."
 }

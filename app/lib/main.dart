@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -14,12 +16,32 @@ import 'deadlines/deadline_repository.dart';
 import 'notifications/notification_repository.dart';
 import 'notifications/push_registration.dart';
 import 'sync/live_updates.dart';
+import 'update/app_update.dart';
+
+/// The public GitHub repository whose Releases hold new APKs. Builds can
+/// point elsewhere with `--dart-define=UPDATE_REPOSITORY=owner/name`, or turn
+/// the update button off with an empty value.
+const _updateRepository = String.fromEnvironment(
+  'UPDATE_REPOSITORY',
+  defaultValue: 'Yassine-Benchekroun/smart-deadline',
+);
+
+AppUpdater? _appUpdater() {
+  // The real operating system, so widget tests on a computer skip it.
+  if (!Platform.isAndroid) return null;
+  if (!RegExp(r'^[\w.-]+/[\w.-]+$').hasMatch(_updateRepository)) return null;
+  return AppUpdater(
+    source: GitHubReleaseSource(_updateRepository),
+    platform: AndroidUpdatePlatform(),
+  );
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final updater = _appUpdater();
   final config = BackendConfig.fromEnvironment();
   if (config == null) {
-    runApp(const SmartDeadlineApp());
+    runApp(SmartDeadlineApp(updater: updater));
     return;
   }
 
@@ -41,6 +63,7 @@ Future<void> main() async {
     final push = await _pushRegistrar(config.url, notifications);
     runApp(
       SmartDeadlineApp(
+        updater: updater,
         liveUpdates: SupabaseLiveUpdates(supabase.client),
         adminData: SupabaseAdminData(supabase.client),
         ruleEditor: (_) =>
@@ -72,7 +95,7 @@ Future<void> main() async {
       ),
     );
   } catch (_) {
-    runApp(const SmartDeadlineApp(startupFailed: true));
+    runApp(SmartDeadlineApp(startupFailed: true, updater: updater));
   }
 }
 

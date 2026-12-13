@@ -1,6 +1,6 @@
 # Project progress
 
-Updated 2026-12-12.
+Updated 2026-12-13.
 
 The owner’s public GitHub source repository is [Smart Deadline](https://github.com/Yassine-Benchekroun/smart-deadline).
 
@@ -22,6 +22,13 @@ The owner’s public GitHub source repository is [Smart Deadline](https://github
 | 11 — Deployment/APK | Not started |
 
 Phase 0 produced the planning documents. Phase 1 adds the launch shell and local tooling. Feature tests and the application security audit are later-phase work.
+
+## In-app update button (2026-12-13)
+
+- Added `lib/update/`: a GitHub Releases lookup (tag ends with the build number, one `.apk` from this repository only), a download with size check and progress, and an `AppUpdater` state machine. A round button over every screen lights up for a newer build, shows download progress, opens the install-permission page once, and hands the APK to the Android installer. The button is dark when the app is current. English, French and Arabic strings added.
+- Android: `REQUEST_INSTALL_PACKAGES`, a `FileProvider` limited to the `cache/updates/` folder, a `ma.smartdeadline.app/update` method channel in `MainActivity`, and an explicit `androidx.core` dependency.
+- Added `tool/publish-update.ps1` and `.bat` to bump the version, build and publish a release. `app/build-settings.json` is ignored by Git.
+- Verification: `flutter analyze --no-pub` clean; `flutter test --no-pub` all passed, including 11 new update tests. Not verified here: `flutter build apk` (no Android SDK in this workspace; CI runs it), the PowerShell script (no Windows) and a real install on a phone.
 
 ## Phase 10 work log (local part)
 
