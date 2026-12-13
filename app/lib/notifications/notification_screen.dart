@@ -30,14 +30,28 @@ String notificationStateLabel(
   NotificationState.mixed => labels.notificationStateMixed,
 };
 
-IconData _stateIcon(NotificationState state) => switch (state) {
-  NotificationState.accepted ||
-  NotificationState.delivered => Icons.mark_email_read_outlined,
-  NotificationState.failed => Icons.error_outline,
-  NotificationState.cancelled => Icons.block,
-  NotificationState.uncertain || NotificationState.mixed => Icons.help_outline,
-  _ => Icons.schedule,
-};
+Icon _stateIcon(BuildContext context, NotificationState state) {
+  // Same tones as the deadline status icons, so both screens read alike.
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+  final (icon, color) = switch (state) {
+    NotificationState.accepted || NotificationState.delivered => (
+      Icons.mark_email_read_outlined,
+      dark ? const Color(0xff80d9a8) : const Color(0xff236c45),
+    ),
+    NotificationState.failed => (
+      Icons.error_outline,
+      dark ? const Color(0xffffaaa4) : const Color(0xffba1a1a),
+    ),
+    NotificationState.cancelled => (Icons.block, muted),
+    NotificationState.uncertain || NotificationState.mixed => (
+      Icons.help_outline,
+      dark ? const Color(0xffffbe85) : const Color(0xff9e4807),
+    ),
+    _ => (Icons.schedule, muted),
+  };
+  return Icon(icon, color: color);
+}
 
 class NotificationHistoryScreen extends StatefulWidget {
   const NotificationHistoryScreen({
@@ -158,27 +172,39 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen>
     if (widget.registrar == null || permission == null) return null;
     final theme = Theme.of(context);
     if (permission == PushPermission.granted) {
-      return ListTile(
-        leading: const Icon(Icons.notifications_active_outlined),
-        title: Text(labels.notificationsPushOn),
+      return Card(
+        margin: const EdgeInsets.only(bottom: 16),
+        child: ListTile(
+          leading: Icon(
+            Icons.notifications_active_outlined,
+            color: theme.colorScheme.primary,
+          ),
+          title: Text(labels.notificationsPushOn),
+        ),
       );
     }
     final denied = permission == PushPermission.denied;
     return Card(
+      margin: const EdgeInsets.only(bottom: 16),
       color: theme.colorScheme.secondaryContainer,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                const Icon(Icons.notifications_off_outlined),
-                const SizedBox(width: 8),
+                Icon(
+                  Icons.notifications_off_outlined,
+                  color: theme.colorScheme.onSecondaryContainer,
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     labels.notificationsPushOff,
-                    style: theme.textTheme.titleSmall,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: theme.colorScheme.onSecondaryContainer,
+                    ),
                   ),
                 ),
               ],
@@ -188,17 +214,46 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen>
               denied
                   ? labels.notificationsDenied
                   : labels.notificationsPushOffDetail,
+              style: TextStyle(color: theme.colorScheme.onSecondaryContainer),
             ),
-            if (!denied && permission != PushPermission.unsupported)
+            if (!denied && permission != PushPermission.unsupported) ...[
+              const SizedBox(height: 12),
               Align(
                 alignment: AlignmentDirectional.centerEnd,
-                child: FilledButton(
+                child: FilledButton.icon(
                   onPressed: _enabling ? null : _enable,
-                  child: Text(labels.notificationsTurnOn),
+                  icon: const Icon(Icons.notifications_active_outlined),
+                  label: Text(labels.notificationsTurnOn),
                 ),
               ),
+            ],
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _empty(String text, {Widget? action}) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
+      child: Column(
+        children: [
+          Icon(
+            Icons.notifications_none,
+            size: 48,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          ?action,
+        ],
       ),
     );
   }
@@ -220,7 +275,7 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen>
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(16),
             children: [
               ?card,
               if (_loading && _records.isEmpty)
@@ -228,14 +283,16 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen>
                   padding: EdgeInsets.all(24),
                   child: Center(child: CircularProgressIndicator()),
                 )
-              else if (_failed && _records.isEmpty) ...[
-                Text(labels.notificationsUnavailable),
-                TextButton(onPressed: _load, child: Text(labels.retry)),
-              ] else if (_records.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text(labels.notificationsEmpty),
-                ),
+              else if (_failed && _records.isEmpty)
+                _empty(
+                  labels.notificationsUnavailable,
+                  action: TextButton(
+                    onPressed: _load,
+                    child: Text(labels.retry),
+                  ),
+                )
+              else if (_records.isEmpty)
+                _empty(labels.notificationsEmpty),
               for (final record in _records) _tile(labels, record),
               if (_more)
                 Center(
@@ -262,28 +319,57 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen>
         : record.locale == null
         ? null
         : TextDirection.ltr;
+    final theme = Theme.of(context);
+    final meta = [
+      day,
+      state,
+      if (record.outdated) labels.notificationsOutdated,
+    ].join(' · ');
     return Card(
-      child: ListTile(
-        leading: Icon(_stateIcon(record.state)),
-        title: Text(title ?? day, textDirection: direction),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (body != null) Text(body, textDirection: direction),
-            const SizedBox(height: 4),
-            Text(
-              [
-                day,
-                state,
-                if (record.outdated) labels.notificationsOutdated,
-              ].join(' · '),
-            ),
-          ],
-        ),
-        isThreeLine: body != null,
+      margin: const EdgeInsets.only(bottom: 12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
         onTap: widget.onOpen == null
             ? null
             : () => widget.onOpen!(record.deadlineId),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _stateIcon(context, record.state),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title ?? day,
+                      textDirection: direction,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    if (body != null) ...[
+                      const SizedBox(height: 4),
+                      Text(body, textDirection: direction),
+                    ],
+                    const SizedBox(height: 8),
+                    Text(
+                      meta,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (widget.onOpen != null)
+                Icon(
+                  Icons.chevron_right,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

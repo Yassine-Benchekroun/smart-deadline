@@ -82,7 +82,7 @@ void main() {
       await tester.pumpWidget(_app(platform, api));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Notifications'));
+      await tester.tap(find.text('Alerts'));
       await tester.pumpAndSettle();
       expect(
         find.text('Phone reminders are off on this device.'),
