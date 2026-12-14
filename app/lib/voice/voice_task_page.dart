@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import '../deadlines/deadline_models.dart';
 import '../l10n/l10n.dart';
 import '../tasks/task_models.dart';
 import '../tasks/task_repository.dart';
 import 'voice_api.dart';
+import 'voice_plan.dart';
 import 'voice_recorder.dart';
 
 /// Everything the voice screen needs; only on the user's own dashboard.
@@ -15,11 +18,15 @@ class VoiceTasks {
     required this.api,
     required this.tasks,
     required this.recorder,
+    this.items,
   });
 
   final VoiceApi api;
   final TaskStore tasks;
   final VoiceRecorder Function() recorder;
+
+  /// The user's items and sections, so spoken dates can go on them.
+  final Future<DashboardSnapshot> Function()? items;
 }
 
 /// "0:47", "5:00".
@@ -40,7 +47,8 @@ enum _Stage {
   error,
 }
 
-/// Opens the voice screen. Returns how many tasks were saved, or null.
+/// Opens the voice screen. Returns how many entries (tasks, dates and new
+/// items) were saved, or null.
 Future<int?> openVoiceTasks(BuildContext context, VoiceTasks voice) =>
     Navigator.of(context).push<int>(
       MaterialPageRoute(
@@ -75,7 +83,11 @@ class _VoiceTaskPageState extends State<VoiceTaskPage> {
   bool _fallback = false;
   bool _saving = false;
   bool _saveFailed = false;
+  bool _saveConflict = false;
   var _drafts = <_DraftFields>[];
+  var _newItems = <_NewItemFields>[];
+  var _dates = <_DateFields>[];
+  DashboardSnapshot? _items;
 
   @override
   void initState() {
@@ -89,6 +101,9 @@ class _VoiceTaskPageState extends State<VoiceTaskPage> {
     for (final draft in _drafts) {
       draft.dispose();
     }
+    for (final item in _newItems) {
+      item.dispose();
+    }
     unawaited(_recorder.dispose().catchError((Object _) {}));
     super.dispose();
   }
@@ -99,6 +114,7 @@ class _VoiceTaskPageState extends State<VoiceTaskPage> {
       _code = null;
     });
     try {
+      unawaited(_loadItems());
       final supported = await _recorder.isSupported();
       final usage = await widget.voice.api.status();
       if (!mounted) return;
@@ -110,6 +126,16 @@ class _VoiceTaskPageState extends State<VoiceTaskPage> {
     } on VoiceException catch (error) {
       if (mounted) _fail(error.code, usage: error.usage);
     }
+  }
+
+  /// Without the items, voice still works for tasks.
+  Future<void> _loadItems() async {
+    final load = widget.voice.items;
+    if (load == null || _items != null) return;
+    try {
+      final items = await load();
+      if (mounted) _items = items;
+    } catch (_) {}
   }
 
   void _fail(String code, {VoiceUsage? usage}) => setState(() {
@@ -197,15 +223,24 @@ class _VoiceTaskPageState extends State<VoiceTaskPage> {
   Future<void> _upload(VoiceRecording recording) async {
     setState(() => _stage = _Stage.processing);
     try {
+      final language = Localizations.localeOf(context).languageCode;
       final result = await widget.voice.api.transcribe(
         recording.bytes,
         recording.mimeType,
+        language: language,
       );
+      if (result.deadlines.isNotEmpty || result.newItems.isNotEmpty) {
+        await _loadItems();
+      }
       if (!mounted) return;
       _lastRecording = null;
       for (final draft in _drafts) {
         draft.dispose();
       }
+      for (final item in _newItems) {
+        item.dispose();
+      }
+      final (newItems, dates) = _suggestions(result);
       final drafts = result.fallback
           ? [
               TaskDraft(
@@ -222,7 +257,10 @@ class _VoiceTaskPageState extends State<VoiceTaskPage> {
         _transcript = result.transcript;
         _fallback = result.fallback;
         _drafts = [for (final draft in drafts) _DraftFields(draft)];
+        _newItems = newItems;
+        _dates = dates;
         _saveFailed = false;
+        _saveConflict = false;
         _code = result.transcript.isEmpty ? 'NOTHING_HEARD' : null;
         _stage = result.transcript.isEmpty ? _Stage.idle : _Stage.review;
       });
@@ -248,23 +286,106 @@ class _VoiceTaskPageState extends State<VoiceTaskPage> {
     }
   }
 
+  /// Keeps only suggestions that match the user's current items.
+  (List<_NewItemFields>, List<_DateFields>) _suggestions(VoiceResult result) {
+    final items = _items;
+    if (items == null) return (const [], const []);
+    bool hasCategory(String templateId) =>
+        _sectionsOf(items, templateId).isNotEmpty;
+    final newItems = [
+      for (final item in result.newItems)
+        if (hasCategory(item.templateId)) _NewItemFields(item),
+    ];
+    final refs = {for (final item in newItems) item.ref};
+    final dates = <_DateFields>[];
+    for (final date in result.deadlines) {
+      final known = _sectionsOf(
+        items,
+        date.templateId,
+      ).any((section) => section.typeId == date.typeId);
+      if (!known) continue;
+      if (date.instanceId case final id?) {
+        if (!items.groups.any((group) => group.id == id && !group.hidden)) {
+          continue;
+        }
+        dates.add(_DateFields(date, 'i:$id'));
+      } else if (date.newItemRef case final ref? when refs.contains(ref)) {
+        dates.add(_DateFields(date, 'n:$ref'));
+      }
+    }
+    return (newItems, dates);
+  }
+
+  bool get _hasEntries =>
+      _drafts.isNotEmpty || _newItems.isNotEmpty || _dates.isNotEmpty;
+
+  bool get _ready =>
+      _hasEntries &&
+      _drafts.every((draft) => draft.title.text.trim().isNotEmpty) &&
+      _newItems.every((item) => item.name.text.trim().isNotEmpty) &&
+      _dates.every((date) => date.itemKey != null && date.typeId != null);
+
+  VoicePlan? _plan() {
+    final items = _items;
+    final dates = <VoicePlanDate>[];
+    for (final date in _dates) {
+      final key = date.itemKey!;
+      if (key.startsWith('n:')) {
+        dates.add(
+          VoicePlanDate.forNewItem(
+            newItemRef: key.substring(2),
+            typeId: date.typeId!,
+            endDate: date.endDate,
+          ),
+        );
+        continue;
+      }
+      final group = items?.groups
+          .where((group) => group.id == key.substring(2))
+          .firstOrNull;
+      final deadline = group?.deadlines
+          .where((deadline) => deadline.typeId == date.typeId)
+          .firstOrNull;
+      if (deadline == null) return null;
+      dates.add(VoicePlanDate.existing(deadline, date.endDate));
+    }
+    return VoicePlan(
+      newItems: [
+        for (final item in _newItems)
+          VoicePlanItem(
+            ref: item.ref,
+            templateId: item.templateId,
+            name: item.name.text,
+          ),
+      ],
+      deadlines: dates,
+      tasks: [for (final draft in _drafts) draft.read()],
+    );
+  }
+
   Future<void> _save() async {
-    final drafts = [for (final draft in _drafts) draft.read()];
-    if (drafts.isEmpty || drafts.any((draft) => draft.title.trim().isEmpty)) {
+    if (!_ready) return;
+    final plan = _plan();
+    if (plan == null) {
+      setState(() => _saveFailed = true);
       return;
     }
     setState(() {
       _saving = true;
       _saveFailed = false;
+      _saveConflict = false;
     });
     try {
-      final count = await widget.voice.tasks.create(drafts, fromVoice: true);
+      final count = await widget.voice.tasks.savePlan(plan);
       if (mounted) Navigator.of(context).pop(count);
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(() {
           _saving = false;
           _saveFailed = true;
+          _saveConflict =
+              error is PostgrestException &&
+              (error.code == '40001' || error.code == '23505');
         });
       }
     }
@@ -508,11 +629,42 @@ class _VoiceTaskPageState extends State<VoiceTaskPage> {
             ),
           ),
         ),
-        if (_drafts.isEmpty)
+        if (!_hasEntries)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(labels.voiceNoTasks),
           ),
+        if (_newItems.isNotEmpty) _heading(context, labels.voiceNewItemsHeader),
+        for (final (index, item) in _newItems.indexed)
+          _NewItemEditor(
+            key: ObjectKey(item),
+            index: index,
+            fields: item,
+            category: _categoryName(context, item.templateId),
+            onChanged: () => setState(() {}),
+            onRemove: () => setState(() {
+              _newItems = [..._newItems]..remove(item);
+              _dates = [
+                for (final date in _dates)
+                  if (date.itemKey != 'n:${item.ref}') date,
+              ];
+              item.dispose();
+            }),
+          ),
+        if (_dates.isNotEmpty) _heading(context, labels.voiceDatesHeader),
+        for (final (index, date) in _dates.indexed)
+          _DateEditor(
+            key: ObjectKey(date),
+            index: index,
+            fields: date,
+            items: _itemChoices(context, date.templateId),
+            sections: _sectionsOf(_items, date.templateId),
+            current: _currentDate(date),
+            onChanged: () => setState(() {}),
+            onRemove: () => setState(() => _dates = [..._dates]..remove(date)),
+          ),
+        if (_drafts.isNotEmpty && (_dates.isNotEmpty || _newItems.isNotEmpty))
+          _heading(context, labels.voiceTasksHeader),
         for (final (index, draft) in _drafts.indexed)
           _DraftEditor(
             key: ObjectKey(draft),
@@ -537,18 +689,60 @@ class _VoiceTaskPageState extends State<VoiceTaskPage> {
         ),
         if (_saveFailed)
           Text(
-            labels.voiceSaveFailed,
+            _saveConflict ? labels.voiceSaveConflict : labels.voiceSaveFailed,
+            key: const ValueKey('voice-save-failed'),
             style: TextStyle(color: theme.colorScheme.error),
           ),
       ],
     );
   }
 
+  Widget _heading(BuildContext context, String text) => Padding(
+    padding: const EdgeInsetsDirectional.only(top: 20, start: 4),
+    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+  );
+
+  String _categoryName(BuildContext context, String templateId) {
+    final language = Localizations.localeOf(context).languageCode;
+    final group = _items?.groups
+        .where((group) => group.templateId == templateId)
+        .firstOrNull;
+    return group?.categoryNameFor(language) ?? group?.nameFor(language) ?? '';
+  }
+
+  /// The items a date can go on: the user's visible items of that category,
+  /// then the new ones being added.
+  List<(String, String)> _itemChoices(BuildContext context, String templateId) {
+    final labels = context.l10n;
+    final language = Localizations.localeOf(context).languageCode;
+    return [
+      for (final group in _items?.groups ?? const <DashboardGroup>[])
+        if (group.templateId == templateId && !group.hidden)
+          (
+            'i:${group.id}',
+            group.nameFor(language) ?? group.categoryNameFor(language) ?? '',
+          ),
+      for (final item in _newItems)
+        if (item.templateId == templateId)
+          ('n:${item.ref}', labels.voiceNewItemChoice(item.name.text.trim())),
+    ];
+  }
+
+  DateTime? _currentDate(_DateFields date) {
+    final key = date.itemKey;
+    if (key == null || !key.startsWith('i:')) return null;
+    final group = _items?.groups
+        .where((group) => group.id == key.substring(2))
+        .firstOrNull;
+    return group?.deadlines
+        .where((deadline) => deadline.typeId == date.typeId)
+        .firstOrNull
+        ?.endDate;
+  }
+
   Widget _saveBar(BuildContext context) {
     final labels = context.l10n;
-    final ready =
-        _drafts.isNotEmpty &&
-        _drafts.every((draft) => draft.title.text.trim().isNotEmpty);
+    final ready = _ready;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -574,6 +768,262 @@ class _VoiceTaskPageState extends State<VoiceTaskPage> {
                     : Text(labels.voiceSave),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The sections of a category (Insurance, Technical inspection...), in order.
+List<DashboardDeadline> _sectionsOf(
+  DashboardSnapshot? items,
+  String templateId,
+) =>
+    items?.groups
+        .where((group) => group.templateId == templateId)
+        .firstOrNull
+        ?.deadlines ??
+    const [];
+
+class _NewItemFields {
+  _NewItemFields(VoiceNewItem item)
+    : ref = item.ref,
+      templateId = item.templateId,
+      name = TextEditingController(text: item.name);
+
+  final String ref;
+  final String templateId;
+  final TextEditingController name;
+
+  void dispose() => name.dispose();
+}
+
+class _DateFields {
+  _DateFields(VoiceDeadline date, this.itemKey)
+    : templateId = date.templateId,
+      typeId = date.typeId,
+      endDate = date.endDate,
+      needsCheck = date.needsCheck;
+
+  final String templateId;
+
+  /// `i:` and the item id for an existing item, `n:` and the ref for a new one.
+  String? itemKey;
+  String? typeId;
+  DateTime endDate;
+  final bool needsCheck;
+}
+
+class _NewItemEditor extends StatelessWidget {
+  const _NewItemEditor({
+    super.key,
+    required this.index,
+    required this.fields,
+    required this.category,
+    required this.onChanged,
+    required this.onRemove,
+  });
+
+  final int index;
+  final _NewItemFields fields;
+  final String category;
+  final VoidCallback onChanged;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = context.l10n;
+    return Card(
+      key: ValueKey('voice-new-item-$index'),
+      margin: const EdgeInsets.only(top: 12),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsetsDirectional.only(top: 20, end: 12),
+              child: Icon(Icons.add_box_outlined),
+            ),
+            Expanded(
+              child: TextField(
+                key: ValueKey('voice-new-item-name-$index'),
+                controller: fields.name,
+                maxLength: 60,
+                decoration: InputDecoration(
+                  labelText: labels.voiceNewItemIn(category),
+                  counterText: '',
+                  errorText: fields.name.text.trim().isEmpty
+                      ? labels.copyNameRequired
+                      : null,
+                ),
+                onChanged: (_) => onChanged(),
+              ),
+            ),
+            IconButton(
+              key: ValueKey('voice-new-item-remove-$index'),
+              tooltip: labels.copyRemove,
+              icon: const Icon(Icons.delete_outline),
+              onPressed: onRemove,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DateEditor extends StatelessWidget {
+  const _DateEditor({
+    super.key,
+    required this.index,
+    required this.fields,
+    required this.items,
+    required this.sections,
+    required this.current,
+    required this.onChanged,
+    required this.onRemove,
+  });
+
+  final int index;
+  final _DateFields fields;
+  final List<(String, String)> items;
+  final List<DashboardDeadline> sections;
+  final DateTime? current;
+  final VoidCallback onChanged;
+  final VoidCallback onRemove;
+
+  Future<void> _pickDate(BuildContext context) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = await showDatePicker(
+      context: context,
+      initialDate: fields.endDate.isBefore(today) ? today : fields.endDate,
+      firstDate: today,
+      lastDate: DateTime(now.year + 30),
+    );
+    if (day == null) return;
+    fields.endDate = day;
+    onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = context.l10n;
+    final theme = Theme.of(context);
+    final language = Localizations.localeOf(context).languageCode;
+    final format = DateFormat.yMMMEd(
+      Localizations.localeOf(context).toLanguageTag(),
+    );
+    final itemKey = items.any((item) => item.$1 == fields.itemKey)
+        ? fields.itemKey
+        : null;
+    final previous = current;
+    return Card(
+      key: ValueKey('voice-date-$index'),
+      margin: const EdgeInsets.only(top: 12),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    key: ValueKey('voice-date-item-$index'),
+                    initialValue: itemKey,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: labels.voiceDateItem,
+                      errorText: itemKey == null
+                          ? labels.voiceDateChooseItem
+                          : null,
+                    ),
+                    items: [
+                      for (final (key, name) in items)
+                        DropdownMenuItem(
+                          value: key,
+                          child: Text(name, overflow: TextOverflow.ellipsis),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      fields.itemKey = value;
+                      onChanged();
+                    },
+                  ),
+                ),
+                IconButton(
+                  key: ValueKey('voice-date-remove-$index'),
+                  tooltip: labels.voiceTaskRemove,
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: onRemove,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: DropdownButtonFormField<String>(
+                key: ValueKey('voice-date-section-$index'),
+                initialValue:
+                    sections.any((section) => section.typeId == fields.typeId)
+                    ? fields.typeId
+                    : null,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: labels.voiceDateSection),
+                items: [
+                  for (final section in sections)
+                    DropdownMenuItem(
+                      value: section.typeId,
+                      child: Text(
+                        section.nameFor(language) ?? '',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: (value) {
+                  fields.typeId = value;
+                  onChanged();
+                },
+              ),
+            ),
+            if (fields.needsCheck)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.help_outline,
+                      size: 18,
+                      color: theme.colorScheme.tertiary,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(labels.voiceDateCheck)),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton.icon(
+                key: ValueKey('voice-date-end-$index'),
+                icon: const Icon(Icons.event_available),
+                label: Text(
+                  labels.voiceDateEnds(format.format(fields.endDate)),
+                ),
+                onPressed: () => _pickDate(context),
+              ),
+            ),
+            if (previous != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(top: 4, start: 4),
+                child: Text(
+                  labels.voiceDateReplaces(format.format(previous)),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
           ],
         ),
       ),

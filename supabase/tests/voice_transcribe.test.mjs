@@ -4,7 +4,9 @@ import { test } from 'node:test';
 import { createVoiceHandler } from '../functions/voice-transcribe/handler.ts';
 import { inspectAudio } from '../functions/voice-transcribe/audio.ts';
 import { cleanTranscript } from '../functions/voice-transcribe/transcript.ts';
-import { localTimestamp, validateTasks } from '../functions/voice-transcribe/extraction.ts';
+import {
+  appLanguage, buildContext, extractionSchema, localTimestamp, validateExtraction, validateTasks,
+} from '../functions/voice-transcribe/extraction.ts';
 
 const userId = 'de9a4090-01f4-4d16-a874-725a25cab1bf';
 const fixedNow = new Date('2026-12-14T10:00:00Z');
@@ -104,6 +106,42 @@ function deepgramReply(transcript, duration) {
   return Response.json({ metadata: { duration }, results: { channels: [{ alternatives: [{ transcript }] }] } });
 }
 
+// The user's dashboard: two cars and a hidden house, named per language.
+const ids = {
+  vehicle: '10000000-0000-4000-8000-000000000001',
+  home: '10000000-0000-4000-8000-000000000002',
+  clio: '20000000-0000-4000-8000-000000000001',
+  dacia: '20000000-0000-4000-8000-000000000002',
+  house: '20000000-0000-4000-8000-000000000003',
+  insurance: '30000000-0000-4000-8000-000000000001',
+  inspection: '30000000-0000-4000-8000-000000000002',
+  homeInsurance: '30000000-0000-4000-8000-000000000003',
+  clioInsurance: '40000000-0000-4000-8000-000000000001',
+  clioInspection: '40000000-0000-4000-8000-000000000002',
+  daciaInsurance: '40000000-0000-4000-8000-000000000003',
+  daciaInspection: '40000000-0000-4000-8000-000000000004',
+  houseInsurance: '40000000-0000-4000-8000-000000000005',
+};
+const vehicleNames = { en: 'Vehicle', fr: 'Véhicule', ar: 'مركبة' };
+const vehicleTypes = (insurance, inspection) => [
+  { id: ids.insurance, deadline_id: insurance, names: { en: 'Insurance', fr: 'Assurance', ar: 'التأمين' }, end_date: null },
+  { id: ids.inspection, deadline_id: inspection, names: { en: 'Technical inspection', fr: 'Visite technique', ar: 'الفحص التقني' }, end_date: '2027-01-10' },
+];
+const dashboard = {
+  today: '2026-12-14',
+  groups: [
+    { id: ids.clio, template_id: ids.vehicle, custom_name: true, hidden: false,
+      names: { en: 'Clio', fr: 'Clio', ar: 'Clio' }, category_names: vehicleNames,
+      types: vehicleTypes(ids.clioInsurance, ids.clioInspection) },
+    { id: ids.dacia, template_id: ids.vehicle, custom_name: true, hidden: false,
+      names: { en: "Dad's car", fr: 'Voiture de papa', ar: 'سيارة أبي' }, category_names: vehicleNames,
+      types: vehicleTypes(ids.daciaInsurance, ids.daciaInspection) },
+    { id: ids.house, template_id: ids.home, custom_name: false, hidden: true,
+      names: { en: 'Home', fr: 'Maison', ar: 'المنزل' }, category_names: { en: 'Home', fr: 'Maison', ar: 'المنزل' },
+      types: [{ id: ids.homeInsurance, deadline_id: ids.houseInsurance, names: { en: 'Insurance' }, end_date: null }] },
+  ],
+};
+
 function geminiReply(value) {
   return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(value) }] } }] });
 }
@@ -115,8 +153,9 @@ function setup({
   caller = () => Response.json({ user_id: userId, role: 'user' }),
   keys = true,
   globalDailySeconds,
+  snapshot = () => Response.json(dashboard),
 } = {}) {
-  const calls = { deepgram: 0, gemini: 0, deepgramUrls: [], geminiBodies: [] };
+  const calls = { deepgram: 0, gemini: 0, deepgramUrls: [], geminiBodies: [], snapshots: 0 };
   const logs = [];
   const handler = createVoiceHandler({
     url: 'https://local.test',
@@ -148,6 +187,14 @@ function setup({
         assert.equal(headers.get('apikey'), 'fixture-public');
         return caller(headers.get('authorization'));
       }
+      if (name === 'dashboard_snapshot') {
+        // Read with the user's own token, never the server key.
+        assert.equal(headers.get('apikey'), 'fixture-public');
+        assert.equal(headers.get('authorization'), 'Bearer fixture-user-token');
+        assert.deepEqual(body, {});
+        calls.snapshots++;
+        return snapshot();
+      }
       assert.equal(headers.get('apikey'), 'fixture.server.token', 'usage writes use the server key');
       if (name === 'voice_status') return Response.json(db.status(body.p_user_limit, body.p_global_cap));
       if (name === 'voice_reserve') return Response.json(db.reserve(body));
@@ -158,8 +205,9 @@ function setup({
   return { handler, calls, db, logs };
 }
 
-function upload(bytes, { type = 'audio/wav', authorization = 'Bearer fixture-user-token' } = {}) {
+function upload(bytes, { type = 'audio/wav', authorization = 'Bearer fixture-user-token', language } = {}) {
   const headers = { 'content-type': type };
+  if (language) headers['x-app-language'] = language;
   if (authorization) headers.authorization = authorization;
   return new Request('https://local.test/functions/v1/voice-transcribe', { method: 'POST', headers, body: bytes });
 }
@@ -389,4 +437,109 @@ test('the prompt uses Casablanca local time and its UTC offset', () => {
   assert.equal(localTimestamp(new Date('2026-06-14T23:30:00Z'), 'Africa/Casablanca'),
     '2026-06-15T00:30:00+01:00 (Monday)');
   assert.match(localTimestamp(fixedNow, 'Africa/Casablanca'), /^2026-12-14T1[01]:00:00\+0[01]:00 \(Monday\)$/);
+});
+
+// --- Deadlines, new items and the app language ---------------------------------
+
+const englishContext = () => buildContext(dashboard, 'en');
+
+test('the app language is read from the request, French by default', () => {
+  assert.equal(appLanguage('en'), 'en');
+  assert.equal(appLanguage('ar-MA'), 'ar');
+  assert.equal(appLanguage('FR'), 'fr');
+  assert.equal(appLanguage('de'), 'fr');
+  assert.equal(appLanguage(null), 'fr');
+});
+
+test('the context lists visible items and sections in the app language, without ids or dates', () => {
+  const context = buildContext(dashboard, 'fr');
+  assert.deepEqual(context.categories.map((c) => [c.ref, c.name, c.sections.map((s) => s.name)]),
+    [['c1', 'Véhicule', ['Assurance', 'Visite technique']]]);
+  assert.deepEqual(context.items.map((i) => [i.ref, i.name]), [['i1', 'Clio'], ['i2', 'Voiture de papa']]);
+  assert.deepEqual(buildContext(null, 'fr'), { categories: [], items: [] });
+  const schema = extractionSchema(context, 'fr');
+  assert.deepEqual(schema.properties.deadlines.items.properties.item.enum, ['i1', 'i2', 'n1', 'n2', 'n3', 'n4', 'n5']);
+  assert.deepEqual(schema.properties.deadlines.items.properties.section.enum, ['t1', 't2']);
+  assert.deepEqual(Object.keys(extractionSchema().properties), ['tasks']);
+});
+
+test('a spoken deadline sets the right section of the right item, written in the app language', async () => {
+  const { handler, calls } = setup({
+    deepgram: () => deepgramReply("L'assurance de la Clio se termine le 3 mars, et ajoute ma nouvelle voiture Dacia Logan, visite technique le 5 juin. Appeler le garage demain.", 9),
+    gemini: () => geminiReply({
+      tasks: [{ title: 'Call the garage', due_at: '2026-12-15T09:00:00+00:00', priority: 'normal', notes: '', confidence: 0.9 }],
+      new_items: [{ ref: 'n1', category: 'c1', name: 'Dacia Logan' }],
+      deadlines: [
+        { item: 'i1', section: 't1', end_date: '2027-03-03', confidence: 0.95 },
+        { item: 'n1', section: 't2', end_date: '2027-06-05', confidence: 0.9 },
+      ],
+    }),
+  });
+  const response = await handler(upload(wav(9), { language: 'en' }));
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.language, 'en');
+  assert.equal(calls.snapshots, 1);
+  assert.deepEqual(body.new_items, [{ ref: 'n1', template_id: ids.vehicle, name: 'Dacia Logan' }]);
+  assert.deepEqual(body.deadlines, [
+    { template_id: ids.vehicle, type_id: ids.insurance, instance_id: ids.clio, deadline_id: ids.clioInsurance,
+      new_item_ref: null, end_date: '2027-03-03', confidence: 0.95 },
+    { template_id: ids.vehicle, type_id: ids.inspection, instance_id: null, deadline_id: null,
+      new_item_ref: 'n1', end_date: '2027-06-05', confidence: 0.9 },
+  ]);
+  assert.equal(body.tasks[0].title, 'Call the garage');
+
+  // Gemini is told to write in English and sees names and short refs only.
+  const sent = calls.geminiBodies[0];
+  assert.match(sent.systemInstruction.parts[0].text, /Write every title, note and new item name in English/);
+  const prompt = sent.contents[0].parts[0].text;
+  assert.match(prompt, /Write in: English/);
+  assert.match(prompt, /c1 "Vehicle": t1 "Insurance", t2 "Technical inspection"/);
+  assert.match(prompt, /i2 "Dad's car" \(category c1\)/);
+  assert.doesNotMatch(prompt, /Home|2027-01-10|[0-9a-f]{8}-[0-9a-f]{4}/);
+  assert.deepEqual(sent.generationConfig.responseJsonSchema.required, ['tasks', 'new_items', 'deadlines']);
+});
+
+test('without the dashboard, voice still finds tasks', async () => {
+  const { handler, calls } = setup({ snapshot: () => Response.json({ message: 'denied' }, { status: 403 }) });
+  const body = await (await handler(upload(wav(5)))).json();
+  assert.equal(body.tasks.length, 1);
+  assert.deepEqual(body.new_items, []);
+  assert.deepEqual(body.deadlines, []);
+  assert.deepEqual(Object.keys(calls.geminiBodies[0].generationConfig.responseJsonSchema.properties), ['tasks']);
+});
+
+test('deadline answers that do not fit the user\'s items are rejected', () => {
+  const context = englishContext();
+  const today = '2026-12-14';
+  const ok = { tasks: [], new_items: [], deadlines: [{ item: 'i2', section: 't1', end_date: '2027-03-03', confidence: 1 }] };
+  assert.equal(validateExtraction(ok, context, today).deadlines[0].deadline_id, ids.daciaInsurance);
+  const bad = (deadline) => validateExtraction({ ...ok, deadlines: [{ ...ok.deadlines[0], ...deadline }] }, context, today);
+  assert.equal(bad({ item: 'i9' }), null, 'unknown item');
+  assert.equal(bad({ section: 't9' }), null, 'unknown section');
+  assert.equal(bad({ item: 'n1' }), null, 'new item that was not declared');
+  assert.equal(bad({ end_date: '2026-12-13' }), null, 'past date');
+  assert.equal(bad({ end_date: '2027-02-30' }), null, 'impossible date');
+  assert.equal(bad({ end_date: '3 March' }), null, 'not ISO');
+  assert.equal(bad({ confidence: 3 }), null);
+  assert.equal(validateExtraction({ ...ok, extra: [] }, context, today), null);
+  assert.equal(validateExtraction(ok, { categories: [], items: [] }, today), null, 'no items to set');
+  // The same section said twice: the last date wins.
+  const twice = validateExtraction({ ...ok, deadlines: [ok.deadlines[0], { ...ok.deadlines[0], end_date: '2027-04-01' }] }, context, today);
+  assert.deepEqual(twice.deadlines.map((d) => d.end_date), ['2027-04-01']);
+});
+
+test('a "new" item that already exists is used instead of creating a duplicate', () => {
+  const result = validateExtraction({
+    tasks: [],
+    new_items: [{ ref: 'n1', category: 'c1', name: 'clio' }],
+    deadlines: [{ item: 'n1', section: 't2', end_date: '2027-05-01', confidence: 0.8 }],
+  }, englishContext(), '2026-12-14');
+  assert.deepEqual(result.new_items, []);
+  assert.equal(result.deadlines[0].instance_id, ids.clio);
+  assert.equal(result.deadlines[0].deadline_id, ids.clioInspection);
+  assert.equal(validateExtraction({
+    tasks: [], deadlines: [],
+    new_items: [{ ref: 'n1', category: 'c1', name: 'Kangoo' }, { ref: 'n2', category: 'c1', name: 'kangoo' }],
+  }, englishContext(), '2026-12-14'), null, 'two new items with one name');
 });
