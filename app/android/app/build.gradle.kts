@@ -29,6 +29,17 @@ android {
     buildTypes {
         getByName("debug").applicationIdSuffix = ".dev"
         maybeCreate("profile").applicationIdSuffix = ".dev"
+        // Published updates are release builds: compiled ahead of time, shrunk
+        // and much smaller and faster than debug builds. Phones already have
+        // ma.smartdeadline.app.dev installed, signed with this computer's
+        // debug key, so the release keeps that package name and key. Android
+        // only installs an update with the same package name and signing key.
+        getByName("release") {
+            applicationIdSuffix = ".dev"
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+        }
     }
 }
 

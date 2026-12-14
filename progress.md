@@ -282,3 +282,10 @@ For a Windows development stack directly accessible from the host, configure Doc
 ## Workflow registration
 
 2026-12-03 — Registered the one-phase `/next` workflow in [AGENTS.md](AGENTS.md) and [new_commands.md](new_commands.md#next). The documentation diff and product contract checksum checks passed. The first invocation completed Phase 1 verification.
+
+## Performance: release builds (2026-12-14)
+
+- **Cause.** `tool/publish-update.ps1` published `flutter build apk --debug` (~190 MB, JIT, no shrinking), which is why the app was slow and heavy on phones.
+- **Change.** The script now builds `--release --target-platform android-arm,android-arm64` and publishes `app-release.apk` (still exactly one APK per release, as the update button requires). `android/app/build.gradle.kts` gives the release build the installed package name (`ma.smartdeadline.app.dev`) and the same debug signing key, with R8 minify and resource shrinking, so existing installs update in place. `lib/main.dart` now starts Firebase while Supabase restores the session instead of after it.
+- **Checks.** `flutter analyze`: no errors or warnings (only deprecation infos from the newer 3.50.3 SDK used in the cloud check). `flutter test`: 92 passed. A release APK build and on-phone update test still need the owner's laptop (no Android SDK in the cloud check). Supabase performance advisors show only INFO items (3 unindexed FKs, unused indexes); not a cause of slowness at current size.
+- **Owner action.** Publish the next update from the same laptop so the signing key matches.
