@@ -36,7 +36,7 @@ function split(raw: string): Token {
 }
 
 function key(core: string): string {
-  return core.normalize('NFC').toLowerCase().replace(/[ً-ْـ]/gu, '');
+  return core.normalize('NFC').toLowerCase().replace(/[\u064B-\u0652\u0640]/gu, '');
 }
 
 export function isFiller(core: string): boolean {
