@@ -140,10 +140,12 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
     final saved = await openVoiceTasks(context, voice);
     if (!mounted || saved == null || saved == 0) return;
     _taskChanges.value++;
+    // Voice may also have set dates or added items.
+    unawaited(_reload());
     ScaffoldMessenger.maybeOf(context)
       ?..clearSnackBars()
       ..showSnackBar(
-        SnackBar(content: Text(context.l10n.voiceSaved(saved.toString()))),
+        SnackBar(content: Text(context.l10n.voiceSavedAll(saved.toString()))),
       );
   }
 
@@ -528,6 +530,9 @@ class _DashboardHome extends StatelessWidget {
         title: Text(labels.dashboardTitle),
         actions: actions,
       ),
+      // The update circle sits bottom left in every language, so the
+      // microphone stays bottom right, in Arabic too.
+      floatingActionButtonLocation: const BottomRightFabLocation(),
       floatingActionButton: onVoice == null
           ? null
           : FloatingActionButton.extended(
@@ -544,12 +549,13 @@ class _DashboardHome extends StatelessWidget {
                 onRefresh: onReload,
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  // Room under the last card for the microphone button.
+                  // Room under the last card so it can scroll clear of the
+                  // microphone and the update circle.
                   padding: EdgeInsets.fromLTRB(
                     16,
                     16,
                     16,
-                    onVoice == null ? 16 : 88,
+                    onVoice == null ? 80 : 104,
                   ),
                   children: [
                     if (ownerLabel case final owner?)
@@ -959,4 +965,24 @@ Map<String?, int> copyCounts(Iterable<DashboardGroup> groups) {
     counts.update(group.templateId, (count) => count + 1, ifAbsent: () => 1);
   }
   return counts;
+}
+
+/// The floating button's usual place at the bottom right, whatever the text
+/// direction. The update circle owns the bottom left corner.
+class BottomRightFabLocation extends FloatingActionButtonLocation {
+  const BottomRightFabLocation();
+
+  @override
+  Offset getOffset(ScaffoldPrelayoutGeometry geometry) {
+    final standard = FloatingActionButtonLocation.endFloat.getOffset(geometry);
+    final x =
+        geometry.scaffoldSize.width -
+        geometry.minInsets.right -
+        kFloatingActionButtonMargin -
+        geometry.floatingActionButtonSize.width;
+    return Offset(x, standard.dy);
+  }
+
+  @override
+  String toString() => 'BottomRightFabLocation';
 }

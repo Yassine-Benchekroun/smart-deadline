@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../voice/voice_plan.dart';
 import 'task_models.dart';
 
 /// Reads and saves the signed-in user's own tasks.
@@ -8,6 +9,10 @@ abstract interface class TaskStore {
 
   /// Saves the tasks the user confirmed, all or none.
   Future<int> create(List<TaskDraft> tasks, {bool fromVoice = false});
+
+  /// Saves what the user confirmed after a recording: new items, deadline
+  /// dates and tasks, all or none. Returns how many entries were saved.
+  Future<int> savePlan(VoicePlan plan);
 
   Future<void> setDone(String id, bool done);
 
@@ -39,6 +44,21 @@ class SupabaseTaskStore implements TaskStore {
           },
         );
     return saved.length;
+  }
+
+  @override
+  Future<int> savePlan(VoicePlan plan) async {
+    final saved = await _client
+        .schema('api')
+        .rpc<Map<String, dynamic>>(
+          'save_voice_plan',
+          params: {'p_plan': plan.toJson()},
+        );
+    return [
+      'items',
+      'deadlines',
+      'tasks',
+    ].fold<int>(0, (sum, key) => sum + ((saved[key] as num?)?.toInt() ?? 0));
   }
 
   @override

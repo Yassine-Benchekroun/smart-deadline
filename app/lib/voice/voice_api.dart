@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../tasks/task_models.dart';
+import 'voice_plan.dart';
 
 /// Today's voice allowance, as the server counts it.
 class VoiceUsage {
@@ -61,6 +62,8 @@ class VoiceResult {
   const VoiceResult({
     required this.transcript,
     required this.tasks,
+    this.newItems = const [],
+    this.deadlines = const [],
     required this.fallback,
     required this.chargedSeconds,
     required this.usage,
@@ -72,6 +75,14 @@ class VoiceResult {
       for (final row in json['tasks'] as List<dynamic>? ?? const [])
         TaskDraft.fromJson(Map<String, dynamic>.from(row as Map)),
     ],
+    newItems: [
+      for (final row in json['new_items'] as List<dynamic>? ?? const [])
+        VoiceNewItem.fromJson(Map<String, dynamic>.from(row as Map)),
+    ],
+    deadlines: [
+      for (final row in json['deadlines'] as List<dynamic>? ?? const [])
+        VoiceDeadline.fromJson(Map<String, dynamic>.from(row as Map)),
+    ],
     fallback: json['fallback'] == true,
     chargedSeconds: (json['charged_seconds'] as num?)?.toInt() ?? 0,
     usage: VoiceUsage.fromJson(json),
@@ -79,6 +90,12 @@ class VoiceResult {
 
   final String transcript;
   final List<TaskDraft> tasks;
+
+  /// New items the user asked for, such as a second car.
+  final List<VoiceNewItem> newItems;
+
+  /// Dates for sections of the user's items, existing or new.
+  final List<VoiceDeadline> deadlines;
 
   /// True when smart extraction was unavailable: the user writes the task.
   final bool fallback;
@@ -109,7 +126,13 @@ abstract interface class VoiceApi {
 
   Future<VoiceUsage> status();
 
-  Future<VoiceResult> transcribe(Uint8List audio, String mimeType);
+  /// [language] is the app language (en, fr or ar): everything the
+  /// assistant writes comes back in it.
+  Future<VoiceResult> transcribe(
+    Uint8List audio,
+    String mimeType, {
+    required String language,
+  });
 }
 
 /// Talks to the voice-transcribe Edge Function. The app never calls the
@@ -127,11 +150,15 @@ class SupabaseVoiceApi implements VoiceApi {
   );
 
   @override
-  Future<VoiceResult> transcribe(Uint8List audio, String mimeType) => _call(
+  Future<VoiceResult> transcribe(
+    Uint8List audio,
+    String mimeType, {
+    required String language,
+  }) => _call(
     () => _client.functions.invoke(
       _function,
       body: audio,
-      headers: {'Content-Type': mimeType},
+      headers: {'Content-Type': mimeType, 'X-App-Language': language},
     ),
     VoiceResult.fromJson,
   );
