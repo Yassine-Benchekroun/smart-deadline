@@ -17,6 +17,8 @@ import 'deadline_models.dart';
 import 'deadline_repository.dart';
 import '../sync/live_updates.dart';
 import '../sync/stale_banner.dart';
+import '../tasks/my_tasks_section.dart';
+import '../voice/voice_task_page.dart';
 import '../whats_new/whats_new.dart';
 
 enum _DashboardTab { home, calendar, notifications, history, profile }
@@ -34,9 +36,13 @@ class DeadlineDashboard extends StatefulWidget {
     this.push,
     this.whatsNew,
     this.copies,
+    this.voice,
   });
 
   final DeadlineRepository repository;
+
+  /// My tasks and voice-to-task; only on the signed-in user's own dashboard.
+  final VoiceTasks? voice;
 
   /// Adds, renames and removes copies of a category, such as a second car.
   /// Only on the signed-in user's own dashboard.
@@ -99,6 +105,7 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
   DateTime? _loadedAt;
   bool _stale = false;
   final _pushes = ValueNotifier(0);
+  final _taskChanges = ValueNotifier(0);
   final _subscriptions = <StreamSubscription<Object>>[];
   PushOpen? _pendingOpen;
 
@@ -125,7 +132,19 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
       unawaited(subscription.cancel());
     }
     _pushes.dispose();
+    _taskChanges.dispose();
     super.dispose();
+  }
+
+  Future<void> _openVoice(VoiceTasks voice) async {
+    final saved = await openVoiceTasks(context, voice);
+    if (!mounted || saved == null || saved == 0) return;
+    _taskChanges.value++;
+    ScaffoldMessenger.maybeOf(context)
+      ?..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(content: Text(context.l10n.voiceSaved(saved.toString()))),
+      );
   }
 
   List<_DashboardTab> get _tabs => [
@@ -393,6 +412,17 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
             if (mounted) unawaited(_reload());
           },
           hiddenCount: widget.ownerId == null ? _snapshot?.hiddenCount ?? 0 : 0,
+          myTasks: switch (widget.voice) {
+            final voice? when widget.ownerId == null => MyTasksSection(
+              store: voice.tasks,
+              refresh: _taskChanges,
+            ),
+            _ => null,
+          },
+          onVoice: switch (widget.voice) {
+            final voice? when widget.ownerId == null => () => _openVoice(voice),
+            _ => null,
+          },
           actions: [
             if (widget.whatsNew case final source?)
               WhatsNewButton(
@@ -454,6 +484,8 @@ class _DashboardHome extends StatelessWidget {
     this.copies,
     this.onCopiesChanged,
     this.hiddenCount = 0,
+    this.myTasks,
+    this.onVoice,
     this.actions = const [],
     this.banner,
     required this.onReload,
@@ -471,6 +503,12 @@ class _DashboardHome extends StatelessWidget {
   final VoidCallback? onCopiesChanged;
   final bool loading;
   final int hiddenCount;
+
+  /// "My tasks", shown above the categories.
+  final Widget? myTasks;
+
+  /// Opens voice-to-task from the microphone button.
+  final VoidCallback? onVoice;
   final List<Widget> actions;
   final Widget? banner;
   final Future<void> Function() onReload;
@@ -490,6 +528,15 @@ class _DashboardHome extends StatelessWidget {
         title: Text(labels.dashboardTitle),
         actions: actions,
       ),
+      floatingActionButton: onVoice == null
+          ? null
+          : FloatingActionButton.extended(
+              key: const ValueKey('voice-open'),
+              tooltip: labels.voiceTitle,
+              icon: const Icon(Icons.mic),
+              label: Text(labels.voiceButton),
+              onPressed: onVoice,
+            ),
       body: SafeArea(
         child: data == null && loading
             ? const Center(child: CircularProgressIndicator())
@@ -497,7 +544,13 @@ class _DashboardHome extends StatelessWidget {
                 onRefresh: onReload,
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(16),
+                  // Room under the last card for the microphone button.
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    16,
+                    16,
+                    onVoice == null ? 16 : 88,
+                  ),
                   children: [
                     if (ownerLabel case final owner?)
                       Padding(
@@ -509,6 +562,7 @@ class _DashboardHome extends StatelessWidget {
                       ),
                     ?banner,
                     if (loading) const LinearProgressIndicator(),
+                    ?myTasks,
                     if (data == null) ...[
                       Text(labels.dashboardUnavailable),
                       Align(
