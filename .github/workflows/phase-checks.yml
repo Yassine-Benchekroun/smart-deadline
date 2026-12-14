@@ -63,4 +63,4 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts
       - run: npx --no-install supabase config validate
-      - run: node --experimental-strip-types --test supabase/tests/account_admin.test.mjs
+      - run: node --experimental-strip-types --test supabase/tests/account_admin.test.mjs supabase/tests/voice_transcribe.test.mjs

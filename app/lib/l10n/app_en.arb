@@ -414,5 +414,127 @@
       }
     }
   },
-  "copySave": "Save"
+  "copySave": "Save",
+  "tasksTitle": "My tasks",
+  "tasksEmpty": "No tasks yet. Tap the microphone to add tasks by voice.",
+  "tasksLoadFailed": "Your tasks could not be loaded.",
+  "tasksSaveFailed": "The change could not be saved. Try again.",
+  "tasksDoneCount": "Done ({count})",
+  "@tasksDoneCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "tasksNoDate": "No date",
+  "tasksMarkDone": "Done: {title}",
+  "@tasksMarkDone": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "tasksDelete": "Delete task",
+  "tasksPriorityLow": "Low",
+  "tasksPriorityNormal": "Normal",
+  "tasksPriorityHigh": "High",
+  "voiceButton": "Voice",
+  "voiceTitle": "Add tasks by voice",
+  "voiceReviewTitle": "Check your tasks",
+  "voiceCancel": "Cancel",
+  "voiceAllowance": "{left} of {limit} left today",
+  "@voiceAllowance": {
+    "placeholders": {
+      "left": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceUsedToday": "{used} / {limit} used today",
+  "@voiceUsedToday": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceLastUsed": "This recording used {used}.",
+  "@voiceLastUsed": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceSilenceWarning": "The whole recording counts, including silences and pauses. Start speaking right away and tap Stop as soon as you are done.",
+  "voiceLanguagesHint": "Speak in Darija, French or English, even mixed. You can list several tasks with their dates. Up to {duration} per recording.",
+  "@voiceLanguagesHint": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceStart": "Start recording",
+  "voiceStop": "Stop",
+  "voiceRecordingLimit": "Recording stops by itself at {duration}.",
+  "@voiceRecordingLimit": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "voicePermissionAsk": "Allow microphone access to record your voice.",
+  "voicePermissionDenied": "Microphone access is off. Open your phone's Settings, then Apps, Smart Deadline, Permissions, and allow the microphone. Then tap Try again.",
+  "voiceUnsupported": "Voice recording is not available on this device. You can still add your deadlines by typing.",
+  "voiceTryAgain": "Try again",
+  "voiceProcessing": "Transcribing and finding your tasks…",
+  "voiceLimitReached": "You have used all your voice time for today. Voice will be available again tomorrow, from {time}.",
+  "@voiceLimitReached": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceGlobalLimit": "Voice is temporarily unavailable today. Please try again tomorrow.",
+  "voiceNotConfigured": "Voice is not set up yet on this server.",
+  "voiceRateLimited": "Please wait a few seconds before recording again.",
+  "voiceTooLong": "This recording is too long. It was not counted.",
+  "voiceNothingHeard": "Nothing was heard. Speak closer to the microphone and try again.",
+  "voiceTranscriptionFailed": "The recording could not be transcribed. It was not counted in your daily time.",
+  "voiceError": "Something went wrong with this recording. Check your connection and try again.",
+  "voiceManualTitle": "Smart extraction is temporarily unavailable",
+  "voiceManualMessage": "Your words are below. Edit them into a task, then save.",
+  "voiceYouSaid": "What we heard",
+  "voiceNoTasks": "No task was found in what you said. Add one below or cancel and record again.",
+  "voiceAddTask": "Add a task",
+  "voiceSave": "Save tasks",
+  "voiceSaveFailed": "The tasks could not be saved. Check your connection and try again.",
+  "voiceSaved": "Saved to My tasks: {count}",
+  "@voiceSaved": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceTaskTitle": "Task",
+  "voiceTaskTitleRequired": "Enter a title",
+  "voiceTaskRemove": "Remove this task",
+  "voiceTaskCheck": "Please check this task: it may not be what you meant.",
+  "voiceTaskChooseDate": "Choose a date",
+  "voiceTaskClearDate": "No date",
+  "voiceTaskNeedsDate": "No clear date was said. Choose one if needed.",
+  "voiceTaskPriority": "Priority",
+  "voiceTaskNotes": "Notes"
 }
