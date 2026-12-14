@@ -4,15 +4,25 @@
 // POST -> body is the whole recording (Content-Type audio/*). The function
 //         checks the caller, measures the audio, reserves seconds from the
 //         daily allowance, transcribes with Deepgram, cleans the transcript and
-//         asks Gemini for tasks. Nothing is saved as a task here: the app saves
-//         only what the user confirms.
+//         asks Gemini for tasks, deadline dates for the user's own items and
+//         new items, written in the app language (X-App-Language: en, fr or
+//         ar). Nothing is saved here: the app saves only what the user
+//         confirms.
 //
 // Audio stays in memory for the request only. Logs hold the user id, the
 // duration, the outcome and an estimated cost, never audio or text.
 
 import { inspectAudio } from './audio.ts';
 import { cleanTranscript } from './transcript.ts';
-import { defaultGeminiModel, type ExtractedTask, extractTasks } from './extraction.ts';
+import {
+  appLanguage,
+  buildContext,
+  defaultGeminiModel,
+  emptyContext,
+  type Extraction,
+  extractTasks,
+  type VoiceContext,
+} from './extraction.ts';
 
 type RecordBody = Record<string, unknown>;
 
@@ -96,6 +106,10 @@ export function createVoiceHandler(dependencies: VoiceDependencies): (request: R
   const configured = Boolean(dependencies.deepgramKey && dependencies.geminiKey);
 
   async function rpc(name: string, body: RecordBody, bearer?: string) {
+    return await rpcValue(name, body, bearer).then(({ response, payload }) => ({ response, data: record(payload) }));
+  }
+
+  async function rpcValue(name: string, body: RecordBody, bearer?: string) {
     const key = bearer ? dependencies.publishableKey : dependencies.serviceKey;
     const headers: Record<string, string> = {
       apikey: key,
@@ -114,7 +128,20 @@ export function createVoiceHandler(dependencies: VoiceDependencies): (request: R
       signal: AbortSignal.timeout(12_000),
     });
     const payload: unknown = await response.json().catch(() => null);
-    return { response, data: record(payload) };
+    return { response, payload };
+  }
+
+  /**
+   * The user's own items, read with their own token so the database decides
+   * what they can see. Without it, voice still finds tasks.
+   */
+  async function itemsOf(authorization: string, language: ReturnType<typeof appLanguage>): Promise<VoiceContext> {
+    try {
+      const result = await rpcValue('dashboard_snapshot', {}, authorization);
+      return result.response.ok ? buildContext(result.payload, language) : emptyContext;
+    } catch {
+      return emptyContext;
+    }
   }
 
   /** The caller's user id, checked by the database with their own token. */
@@ -187,7 +214,7 @@ export function createVoiceHandler(dependencies: VoiceDependencies): (request: R
     });
   }
 
-  async function process(request: Request, userId: string): Promise<Response> {
+  async function process(request: Request, userId: string, authorization: string): Promise<Response> {
     const started = Date.now();
     const declaredLength = Number(request.headers.get('content-length') ?? 0);
     if (declaredLength > maximumAudioBytes) return reply(413, { error: 'AUDIO_TOO_LARGE' });
@@ -243,19 +270,23 @@ export function createVoiceHandler(dependencies: VoiceDependencies): (request: R
     const committed = await finish(reservation, charged);
     const transcript = cleanTranscript(heard.transcript);
 
-    let tasks: ExtractedTask[] = [];
+    const language = appLanguage(request.headers.get('x-app-language'));
+    let found: Extraction = { tasks: [], new_items: [], deadlines: [] };
     let extraction: 'ok' | 'manual' | 'empty' = transcript ? 'ok' : 'empty';
     let extractionError: string | null = null;
     if (transcript) {
+      const context = await itemsOf(authorization, language);
       const result = await extractTasks(transcript, {
         apiKey: dependencies.geminiKey!,
         model: dependencies.geminiModel || defaultGeminiModel,
         fetch: fetcher,
         now: now(),
         timeZone,
+        language,
+        context,
       }).catch(() => ({ ok: false as const, reason: 'failed' as const }));
       if (result.ok) {
-        tasks = result.tasks;
+        found = { tasks: result.tasks, new_items: result.new_items, deadlines: result.deadlines };
       } else {
         extraction = 'manual';
         extractionError = result.reason === 'quota' ? 'EXTRACTION_QUOTA' : 'EXTRACTION_FAILED';
@@ -268,14 +299,19 @@ export function createVoiceHandler(dependencies: VoiceDependencies): (request: R
       duration_s: Math.round(duration * 10) / 10,
       charged_s: charged,
       outcome: extraction === 'manual' ? 'transcribed_extraction_' + extractionError : 'ok',
-      tasks: tasks.length,
+      tasks: found.tasks.length,
+      deadlines: found.deadlines.length,
+      new_items: found.new_items.length,
       est_cost_usd: Math.round((charged / 60) * deepgramUsdPerMinute * 10000) / 10000,
       ms: Date.now() - started,
     });
 
     return reply(200, {
       transcript,
-      tasks,
+      tasks: found.tasks,
+      new_items: found.new_items,
+      deadlines: found.deadlines,
+      language,
       extraction,
       fallback: extraction === 'manual',
       extraction_error: extractionError,
@@ -303,7 +339,7 @@ export function createVoiceHandler(dependencies: VoiceDependencies): (request: R
         log({ event: 'voice', user_id: userId, outcome: 'not_configured' });
         return reply(503, { error: 'VOICE_NOT_CONFIGURED', message: 'voice service not configured' });
       }
-      return await process(request, userId);
+      return await process(request, userId, authorization);
     } catch {
       return reply(503, { error: 'VOICE_UNAVAILABLE' });
     }
