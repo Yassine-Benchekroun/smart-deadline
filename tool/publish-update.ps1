@@ -76,7 +76,10 @@ Write-Host "Building Smart Deadline $version (build $build)..." -ForegroundColor
 # 3. Build the APK.
 Push-Location $AppDir
 try {
-    flutter build apk --debug "--dart-define-from-file=build-settings.json"
+    # Release build for real phones (32-bit and 64-bit ARM). It is about ten
+    # times smaller than a debug build and starts much faster. Keep a single
+    # APK: the update button expects exactly one .apk per release.
+    flutter build apk --release --target-platform android-arm,android-arm64 "--dart-define-from-file=build-settings.json"
     $ok = $LASTEXITCODE -eq 0
 } finally {
     Pop-Location
@@ -86,7 +89,7 @@ if (-not $ok) {
     Stop-WithMessage 'The build failed, so nothing was published. The version number was put back.'
 }
 $apk = Join-Path $AppDir "build\app\outputs\flutter-apk\SmartDeadline-$version.apk"
-Copy-Item (Join-Path $AppDir 'build\app\outputs\flutter-apk\app-debug.apk') $apk -Force
+Copy-Item (Join-Path $AppDir 'build\app\outputs\flutter-apk\app-release.apk') $apk -Force
 $title = "Smart Deadline $version"
 
 # 4. Release notes, shown in the app under Settings > App updates.

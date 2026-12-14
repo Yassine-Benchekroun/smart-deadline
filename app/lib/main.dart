@@ -53,6 +53,9 @@ Future<void> main() async {
   }
 
   try {
+    // Firebase starts while Supabase restores the session, so the first
+    // screen waits for the slower of the two instead of both in a row.
+    final firebase = _startFirebase();
     final storage = SecureSessionStore(config.url);
     final supabase = await Supabase.initialize(
       url: config.url.origin,
@@ -67,7 +70,7 @@ Future<void> main() async {
     );
     final deadlines = DeadlineRepository(supabase.client);
     final notifications = NotificationRepository(supabase.client);
-    final push = await _pushRegistrar(config.url, notifications);
+    final push = _pushRegistrar(config.url, notifications, await firebase);
     runApp(
       SmartDeadlineApp(
         updater: updater,
@@ -121,19 +124,25 @@ Future<void> main() async {
 
 /// Push is optional: without Firebase settings the app still works and shows
 /// notification history, but this device receives no phone reminders.
-Future<PushRegistrar?> _pushRegistrar(
-  Uri project,
-  NotificationRepository notifications,
-) async {
+Future<FirebasePushPlatform?> _startFirebase() async {
   final firebase = FirebaseConfig.fromEnvironment();
   if (firebase == null) return null;
   try {
-    return PushRegistrar(
-      platform: await FirebasePushPlatform.initialize(firebase),
-      store: SecureInstallationStore(project),
-      api: RepositoryInstallationApi(notifications),
-    );
+    return await FirebasePushPlatform.initialize(firebase);
   } catch (_) {
     return null;
   }
+}
+
+PushRegistrar? _pushRegistrar(
+  Uri project,
+  NotificationRepository notifications,
+  FirebasePushPlatform? platform,
+) {
+  if (platform == null) return null;
+  return PushRegistrar(
+    platform: platform,
+    store: SecureInstallationStore(project),
+    api: RepositoryInstallationApi(notifications),
+  );
 }
