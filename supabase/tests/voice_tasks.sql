@@ -225,5 +225,20 @@ begin
   end if;
 end;
 $$;
+-- The Data API runs stable functions read-only, and require_actor() locks
+-- rows, so every api function that checks the session must be volatile.
+do $$
+declare
+  bad text;
+begin
+  select string_agg(p.proname, ', ') into bad
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname in ('api', 'app_private') and p.provolatile <> 'v'
+      and p.proname in ('my_tasks', 'voice_caller');
+  if bad is not null then
+    raise exception 'Must be volatile for the Data API: %', bad;
+  end if;
+end;
+$$;
 select 'voice_tasks.sql passed' as result;
 rollback;
