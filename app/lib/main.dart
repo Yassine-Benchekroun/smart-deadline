@@ -112,6 +112,7 @@ Future<void> main() async {
                       api: SupabaseVoiceApi(supabase.client),
                       tasks: SupabaseTaskStore(supabase.client),
                       recorder: DeviceVoiceRecorder.new,
+                      items: deadlines.loadDashboard,
                     )
                   : null,
             ),

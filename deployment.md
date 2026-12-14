@@ -64,7 +64,9 @@ A round button sits at the bottom left of every screen. It lights up when a newe
 
 ## Voice-to-task (Deepgram and Gemini)
 
-The microphone button on the home screen records a voice note, and the `voice-transcribe` Edge Function turns it into task suggestions. The function transcribes with Deepgram (`nova-3`, `language=multi` with Arabic, French and English hints, `filler_words=false`, `smart_format=true`), removes leftover fillers and stutters, and asks Google Gemini Flash-Lite for structured tasks. Nothing is saved until the user confirms; confirmed tasks go to **My tasks** through `api.create_tasks`. The app never calls Deepgram or Gemini, and the provider keys exist only as Edge Function secrets.
+The microphone button on the home screen records a voice note, and the `voice-transcribe` Edge Function turns it into task suggestions. The function transcribes with Deepgram (`nova-3`, `language=multi` with Arabic, French and English hints, `filler_words=false`, `smart_format=true`), removes leftover fillers and stutters, and asks Google Gemini Flash-Lite for structured tasks. Nothing is saved until the user confirms.
+
+It also reads the user's own items with their token (`api.dashboard_snapshot`) and gives Gemini only the item, category and section names with short references (no ids, dates or notes). Gemini can then suggest a date for a section of an existing item ("Clio insurance ends March 3") or a new item ("add my new car Dacia Logan"). The function checks every reference, date and name against those items before answering. The app sends its language in `X-App-Language` (`en`, `fr` or `ar`; French if missing), and titles, notes and new item names come back in that language. The review screen saves everything the user confirmed in one transaction with `api.save_voice_plan` (migration `20261214150000_voice_deadlines.sql`): new items, then dates (with the revision the user saw), then tasks to **My tasks**. Any failure saves nothing. The app never calls Deepgram or Gemini, and the provider keys exist only as Edge Function secrets.
 
 **Secrets (names only).**
 

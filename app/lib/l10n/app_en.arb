@@ -441,8 +441,8 @@
   "tasksPriorityNormal": "Normal",
   "tasksPriorityHigh": "High",
   "voiceButton": "Voice",
-  "voiceTitle": "Add tasks by voice",
-  "voiceReviewTitle": "Check your tasks",
+  "voiceTitle": "Add by voice",
+  "voiceReviewTitle": "Check before saving",
   "voiceCancel": "Cancel",
   "voiceAllowance": "{left} of {limit} left today",
   "@voiceAllowance": {
@@ -475,7 +475,7 @@
     }
   },
   "voiceSilenceWarning": "The whole recording counts, including silences and pauses. Start speaking right away and tap Stop as soon as you are done.",
-  "voiceLanguagesHint": "Speak in Darija, French or English, even mixed. You can list several tasks with their dates. Up to {duration} per recording.",
+  "voiceLanguagesHint": "Speak in Darija, French or English, even mixed. List tasks, say when something ends (\"Clio insurance ends March 3\"), or add a new car or home. Up to {duration} per recording.",
   "@voiceLanguagesHint": {
     "placeholders": {
       "duration": {
@@ -516,18 +516,10 @@
   "voiceManualTitle": "Smart extraction is temporarily unavailable",
   "voiceManualMessage": "Your words are below. Edit them into a task, then save.",
   "voiceYouSaid": "What we heard",
-  "voiceNoTasks": "No task was found in what you said. Add one below or cancel and record again.",
+  "voiceNoTasks": "Nothing to save was found in what you said. Add a task below or cancel and record again.",
   "voiceAddTask": "Add a task",
-  "voiceSave": "Save tasks",
-  "voiceSaveFailed": "The tasks could not be saved. Check your connection and try again.",
-  "voiceSaved": "Saved to My tasks: {count}",
-  "@voiceSaved": {
-    "placeholders": {
-      "count": {
-        "type": "String"
-      }
-    }
-  },
+  "voiceSave": "Save",
+  "voiceSaveFailed": "Nothing was saved. Check your connection and try again.",
   "voiceTaskTitle": "Task",
   "voiceTaskTitleRequired": "Enter a title",
   "voiceTaskRemove": "Remove this task",
@@ -536,5 +528,53 @@
   "voiceTaskClearDate": "No date",
   "voiceTaskNeedsDate": "No clear date was said. Choose one if needed.",
   "voiceTaskPriority": "Priority",
-  "voiceTaskNotes": "Notes"
+  "voiceTaskNotes": "Notes",
+  "voiceSaveConflict": "Nothing was saved: a date changed meanwhile or a name is already used. Close this screen and try again.",
+  "voiceSavedAll": "Saved: {count}",
+  "@voiceSavedAll": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceNewItemsHeader": "New items",
+  "voiceDatesHeader": "Dates",
+  "voiceTasksHeader": "Tasks",
+  "voiceNewItemIn": "New in {category}",
+  "@voiceNewItemIn": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceNewItemChoice": "{name} (new)",
+  "@voiceNewItemChoice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceDateItem": "Item",
+  "voiceDateChooseItem": "Choose an item",
+  "voiceDateSection": "Section",
+  "voiceDateCheck": "Please check this date: it may not be what you meant.",
+  "voiceDateEnds": "Ends {date}",
+  "@voiceDateEnds": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceDateReplaces": "Replaces the current date: {date}",
+  "@voiceDateReplaces": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  }
 }
