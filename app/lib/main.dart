@@ -17,7 +17,11 @@ import 'deadlines/deadline_repository.dart';
 import 'notifications/notification_repository.dart';
 import 'notifications/push_registration.dart';
 import 'sync/live_updates.dart';
+import 'tasks/task_repository.dart';
 import 'update/app_update.dart';
+import 'voice/voice_api.dart';
+import 'voice/voice_recorder.dart';
+import 'voice/voice_task_page.dart';
 import 'whats_new/whats_new.dart';
 
 /// The public GitHub repository whose Releases hold new APKs. Builds can
@@ -99,6 +103,13 @@ Future<void> main() async {
                   : null,
               copies: owner == null && identity.role == AccountRole.user
                   ? CatalogRepository(supabase.client)
+                  : null,
+              voice: owner == null
+                  ? VoiceTasks(
+                      api: SupabaseVoiceApi(supabase.client),
+                      tasks: SupabaseTaskStore(supabase.client),
+                      recorder: DeviceVoiceRecorder.new,
+                    )
                   : null,
             ),
       ),

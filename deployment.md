@@ -62,6 +62,34 @@ A round button sits at the bottom left of every screen. It lights up when a newe
 - **First time on each phone.** The build that first contains the button is installed by hand, as before. On the first update Android asks to allow Smart Deadline to install apps; allow it once and tap the button again.
 - **Limits.** The app checks on launch and on return to the app, at most every 15 minutes, within GitHub's free 60 lookups per hour per network address. A different repository can be set with `--dart-define=UPDATE_REPOSITORY=owner/name`.
 
+## Voice-to-task (Deepgram and Gemini)
+
+The microphone button on the home screen records a voice note, and the `voice-transcribe` Edge Function turns it into task suggestions. The function transcribes with Deepgram (`nova-3`, `language=multi` with Arabic, French and English hints, `filler_words=false`, `smart_format=true`), removes leftover fillers and stutters, and asks Google Gemini Flash-Lite for structured tasks. Nothing is saved until the user confirms; confirmed tasks go to **My tasks** through `api.create_tasks`. The app never calls Deepgram or Gemini, and the provider keys exist only as Edge Function secrets.
+
+**Secrets (names only).**
+
+| Name | Required | Purpose |
+|---|---|---|
+| `DEEPGRAM_API_KEY` | Yes | Deepgram speech-to-text key. |
+| `GEMINI_API_KEY` | Yes | Google AI Studio (Gemini API) key. |
+| `GEMINI_MODEL` | No | Gemini model ID. Default `gemini-3.1-flash-lite`. |
+| `VOICE_GLOBAL_DAILY_SECONDS` | No | Voice seconds per day for the whole app. Default `12000` (200 minutes). |
+
+Without either key the function answers `VOICE_NOT_CONFIGURED` ("voice service not configured") and the app shows that voice is not set up; nothing else breaks.
+
+**Set up.**
+
+1. Apply `supabase/migrations/20261214100000_voice_tasks.sql` after the earlier migrations.
+2. Get the keys yourself. Gemini: sign in at [Google AI Studio](https://aistudio.google.com/), open **Get API key**, then **Create API key**, and choose or create a Google Cloud project; no billing is needed for the free tier. Deepgram: in the [Deepgram console](https://console.deepgram.com/), open **API Keys**, then **Create a New API Key**.
+3. Production: in the Supabase dashboard open **Edge Functions → Secrets** (Project settings) and add each name with its value. Or, from the repository folder with the Supabase CLI signed in: `npx supabase secrets set DEEPGRAM_API_KEY=<your-deepgram-key> GEMINI_API_KEY=<your-gemini-key> --project-ref <your-project-ref>`. The optional names are set the same way.
+4. Deploy with JWT verification off (the function checks the caller's session itself, like `account-admin`): `npx supabase functions deploy voice-transcribe --no-verify-jwt --project-ref <your-project-ref>`.
+5. Local development: copy `supabase/functions/.env.example` to `supabase/functions/.env` (ignored by Git), replace the placeholders on your own machine, then run `npx supabase functions serve voice-transcribe --env-file supabase/functions/.env --no-verify-jwt`.
+6. Verify: `npx supabase secrets list --project-ref <your-project-ref>` shows the names (never the values); in the app, the voice screen shows "5:00 of 5:00 left today" instead of "Voice is not set up yet".
+
+**Daily limit.** Each account gets 300 seconds of recording per Africa/Casablanca calendar day (the profile stores no time zone), reset at midnight Casablanca time. The whole recording counts, silences included; the server measures the audio file itself (WAV, M4A/MP4, MP3, OGG, WebM) and also uses the duration Deepgram reports, rounded up to whole seconds. Before calling Deepgram the function atomically reserves `min(60, seconds left)` in `app_private.voice_usage_daily`, checks the app-wide cap in `app_private.voice_usage_global` under the same lock, then commits the real duration or releases everything if Deepgram fails. If Gemini fails after transcription, the seconds still count and the app shows the transcript as an editable task. At the limit the function returns HTTP 429 `VOICE_DAILY_LIMIT_REACHED` (or `VOICE_GLOBAL_LIMIT_REACHED`) without calling either provider. A basic per-user rate limit also applies: at most 2 requests in flight, 3 seconds between requests and 60 requests per day. Users can read their own usage rows; only the service role writes them. Audio stays in memory and is never stored; logs hold only user id, duration, outcome and an estimated cost.
+
+**Free tier.** The Gemini free tier has per-project request limits shown in AI Studio. When Gemini answers 429, the app falls back to manual task entry for that recording.
+
 ## Cost and operating constraints reviewed 2026-12-02
 
 - Supabase Free lists two active projects, an inactivity pause after a week, 500 MB database capacity, 5 GB egress and 500,000 Edge Function invocations in its comparison table. A per-minute tick makes up to 44,640 worker invocations in a 31-day month per always-running project. Account for all environments, history, Cron run logs, database capacity and Realtime traffic. Monitor quotas and retention. Treat Free as a pilot option and verify pause behavior on the intended project. If that behavior is incompatible with required uptime, record the available options and obtain owner approval before proceeding. [Supabase pricing](https://supabase.com/pricing) · [Edge runtime limits](https://supabase.com/docs/guides/functions/limits)
