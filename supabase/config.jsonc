@@ -72,6 +72,9 @@
     },
     "notification-worker": {
       "verify_jwt": false
+    },
+    "voice-transcribe": {
+      "verify_jwt": false
     }
   },
   "analytics": {

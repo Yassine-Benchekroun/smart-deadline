@@ -1,5 +1,6 @@
 # Private config and credentials
 .env
+.env.local
 .env.*
 !.env.example
 **/.env

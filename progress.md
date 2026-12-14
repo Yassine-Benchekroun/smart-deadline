@@ -1,6 +1,6 @@
 # Project progress
 
-Updated 2026-12-13.
+Updated 2026-12-14.
 
 The owner’s public GitHub source repository is [Smart Deadline](https://github.com/Yassine-Benchekroun/smart-deadline).
 
@@ -22,6 +22,14 @@ The owner’s public GitHub source repository is [Smart Deadline](https://github
 | 11 — Deployment/APK | Not started |
 
 Phase 0 produced the planning documents. Phase 1 adds the launch shell and local tooling. Feature tests and the application security audit are later-phase work.
+
+## Voice-to-task and My tasks (owner request, 2026-12-14)
+
+- **Feature.** A microphone button on the home screen opens **Add tasks by voice**: today's allowance ("3:42 of 5:00 left today") and a warning that silences count, then recording with a live timer and the allowance counting down, automatic stop at 60 seconds or at what is left, transcription and extraction, and a review screen with the cleaned transcript and editable tasks (title, due date and time, priority, notes, remove, add). Nothing is saved until **Save tasks**; **Cancel** saves nothing. When smart extraction is unavailable, the transcript is offered as an editable task. Other states: microphone refused (with instructions), unsupported device, limit reached (button disabled, "5:00 / 5:00 used today", available again tomorrow), app-wide cap, not configured, rate limited, error with retry. English, French and Arabic strings.
+- **My tasks (decision 2026-12-14).** The app had no free-form tasks, only administrator-defined category deadlines with a date. The owner chose a new **My tasks** list: `app_private.user_tasks` (title, optional `due_at`, priority, encrypted notes, source, done), `api.my_tasks`, `api.create_tasks` (1–20 tasks, all or none), `api.set_task_done`, `api.delete_task`. Shown at the top of the home screen. Category deadlines are unchanged.
+- **Backend.** Edge Function `supabase/functions/voice-transcribe/` (GET = allowance, POST = recording): caller check with the user's own token (`api.voice_caller`), audio type and signature check, server-side duration measurement, 6 MB and 60 s limits, atomic reservation (`api.voice_reserve`, service role only), Deepgram nova-3 multilingual, filler and stutter cleanup, Gemini (`GEMINI_MODEL`, default `gemini-3.1-flash-lite`) with a strict JSON schema validated on the server and one retry, then commit or release (`api.voice_finish`). Migration `20261214100000_voice_tasks.sql` adds the tables, functions and the "What's new" announcement. Setup and secrets: [deployment.md](deployment.md#voice-to-task-deepgram-and-gemini).
+- **Conflicts recorded.** (1) The spec named a `/api/voice/transcribe` route; this project has no web server, so it is a Supabase Edge Function like `account-admin`. (2) "Mobile and desktop browsers": the app is an Android Flutter app with no web build; recording uses the `record` plugin and shows "not available on this device" where recording is unsupported. The function also accepts WebM and OGG so a future web client can use it. (3) The profile stores no time zone, so Africa/Casablanca is used for the reset and for dates.
+- **Checks.** `node --experimental-strip-types --test supabase/tests/voice_transcribe.test.mjs`: 17 passed (Deepgram and Gemini mocked). `deno check` of the function passed. All 15 migrations applied to a local PostgreSQL 16 with Supabase stubs; `supabase/tests/voice_tasks.sql` passed (limits, release, cap, reset, rate limit, stale reservations, RLS, confirm-only saves, encrypted notes); `supabase/tests/voice_parallel.sh`: 20 parallel reservations ended at exactly 300 seconds. `npx supabase config validate` valid. Flutter 3.47.4: `dart format` clean, `flutter analyze` no issues, `flutter test` 92 passed (11 new in `voice_task_test.dart`). Not run: APK build, hosted deployment, real Deepgram/Gemini calls and a real phone.
 
 ## Several named copies of a category (owner request, 2026-12-13)
 
