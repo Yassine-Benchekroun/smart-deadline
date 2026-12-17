@@ -46,7 +46,7 @@ supabase/
   templates/        Invitation and password-recovery emails
   tests/            Backend test suites
 tool/               publish-update script for new app releases
-.github/workflows/  Continuous integration and secret scan
+.github/workflows/  Continuous integration, secret scan and Windows release build
 *.md                Requirements, architecture, security and deployment notes
 ```
 
@@ -109,7 +109,7 @@ The app is written to `app/build/windows/x64/runner/Release/`. Share the whole f
 
 ### 4. Publish an update to phones
 
-On Windows, double-click `tool\publish-update.bat`. It raises the version number, builds the APK and the Windows app, and publishes both as a GitHub Release (the Windows app as `SmartDeadline-Windows.zip`, which the download button above always points to). Phones that already have the app will see the update button light up. Always build on the same computer, because Android only accepts an update signed with the same key.
+On Windows, double-click `tool\publish-update.bat`. It raises the version number, builds the APK and publishes it as a GitHub Release. GitHub then builds the Windows app by itself and adds it to the same release as `SmartDeadline-Windows.zip`, which the download button above always points to (see `.github/workflows/windows-release.yml`; it needs the `SUPABASE_PUBLISHABLE_KEY` repository secret). Phones that already have the app will see the update button light up. Always build on the same computer, because Android only accepts an update signed with the same key.
 
 ## Running the checks
 

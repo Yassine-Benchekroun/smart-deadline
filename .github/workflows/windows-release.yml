@@ -1,0 +1,109 @@
+name: Windows release
+
+# Builds the Windows app on GitHub's own Windows machines and attaches it to a
+# release as SmartDeadline-Windows.zip, the file the README's Windows download
+# button points to. Runs by itself when a release is published, or by hand
+# from the Actions tab ("Run workflow") for a release that already exists.
+#
+# Needs one repository secret: SUPABASE_PUBLISHABLE_KEY (the public sb_publishable_
+# key the app is built with). Settings > Secrets and variables > Actions.
+
+on:
+  # On a pull request it only checks that the Windows app still builds.
+  pull_request:
+    paths:
+      - 'app/**'
+      - '.github/workflows/windows-release.yml'
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to attach the Windows app to (empty = newest release)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-release-${{ github.event.pull_request.number || github.event.release.tag_name || inputs.tag || 'latest' }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      FLUTTER_REVISION: 9584c6713b324636289d067944a46fd6b49df14b
+      SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://qkbfsyxpdbijbooyknoj.supabase.co' }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Pick the release
+        id: release
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="${EVENT_TAG:-$INPUT_TAG}"
+          if [ -z "$tag" ]; then
+            tag="$(gh release view --json tagName --jq .tagName)"
+          fi
+          echo "Attaching to release $tag"
+          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Check settings
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != pull_request ] && [[ "$SUPABASE_PUBLISHABLE_KEY" != sb_publishable_* ]]; then
+            echo "::error::Add the repository secret SUPABASE_PUBLISHABLE_KEY (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          if [ ! -d app/windows ]; then
+            echo "::error::This commit has no app/windows folder. Run the workflow by hand from main instead."
+            exit 1
+          fi
+
+      - name: Set up pinned Flutter
+        shell: bash
+        run: |
+          flutter_version="$(cat .flutter-version)"
+          flutter_dir="$RUNNER_TEMP/flutter"
+          git clone --depth 1 --branch "$flutter_version" https://github.com/flutter/flutter.git "$flutter_dir"
+          test "$(git -C "$flutter_dir" rev-parse HEAD)" = "$FLUTTER_REVISION"
+          printf '%s\n' "$flutter_dir/bin" >> "$GITHUB_PATH"
+
+      - name: Build
+        working-directory: app
+        shell: bash
+        run: |
+          flutter config --no-analytics
+          flutter pub get --enforce-lockfile
+          flutter build windows --release --no-pub \
+            "--dart-define=SUPABASE_URL=$SUPABASE_URL" \
+            "--dart-define=SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY"
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          Compress-Archive -Path app/build/windows/x64/runner/Release/* -DestinationPath SmartDeadline-Windows.zip
+          Get-Item SmartDeadline-Windows.zip | Select-Object Name, Length
+
+      - name: Attach to the release
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: gh release upload "$TAG" SmartDeadline-Windows.zip --clobber
