@@ -4,6 +4,15 @@ Smart Deadline is an Android app that keeps track of the deadlines that matter i
 
 The app is available in **English, French and Arabic** (with right-to-left layout).
 
+## Download
+
+[![Download for Windows](https://img.shields.io/badge/Download-Windows%20(.exe)-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Yassine-Benchekroun/smart-deadline/releases/latest/download/SmartDeadline-Windows.zip)
+[![Download for Android](https://img.shields.io/badge/Download-Android%20(.apk)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Yassine-Benchekroun/smart-deadline/releases/latest)
+
+**Windows:** click the Windows button to download `SmartDeadline-Windows.zip`. Right-click the file, choose **Extract All**, open the extracted folder and double-click **SmartDeadline.exe**. Keep the other files next to it, the app needs them. If Windows shows "Windows protected your PC", click **More info** and then **Run anyway**: the app is not signed with a paid certificate yet. Push notifications and the in-app update button are only on Android; on Windows, download the newest zip again to update.
+
+**Android:** open the latest release and tap the `.apk` file to download and install it. After that, the app tells you when a new version is out.
+
 ## Features
 
 - **Invite-only accounts.** Nobody can sign up on their own. An administrator sends an invitation, and the person joins with an invitation code, chooses a password and completes a short onboarding.
@@ -20,7 +29,7 @@ The app is available in **English, French and Arabic** (with right-to-left layou
 
 | Part | Technology |
 | --- | --- |
-| Mobile app | Flutter (Dart), Material 3 |
+| App | Flutter (Dart), Material 3, for Android and Windows |
 | Backend | Supabase: PostgreSQL with row-level security, Auth, Realtime, Vault, Cron |
 | Server functions | Supabase Edge Functions (TypeScript) |
 | Notifications | Firebase Cloud Messaging |
@@ -30,14 +39,14 @@ The app is available in **English, French and Arabic** (with right-to-left layou
 ## Project structure
 
 ```
-app/                Flutter application (lib/, test/, android/)
+app/                Flutter application (lib/, test/, android/, windows/)
 supabase/
   migrations/       Database schema, permissions and server logic
   functions/        Edge Functions: notification worker, account admin
   templates/        Invitation and password-recovery emails
   tests/            Backend test suites
 tool/               publish-update script for new app releases
-.github/workflows/  Continuous integration and secret scan
+.github/workflows/  Continuous integration, secret scan and Windows release build
 *.md                Requirements, architecture, security and deployment notes
 ```
 
@@ -88,9 +97,19 @@ flutter build apk --release \
 
 The APK is written to `app/build/app/outputs/flutter-apk/app-release.apk`.
 
+To build the Windows app, on a Windows computer with Visual Studio and its "Desktop development with C++" workload:
+
+```bash
+cd app
+flutter build windows --release \
+  --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_PUBLISHABLE_KEY=...
+```
+
+The app is written to `app/build/windows/x64/runner/Release/`. Share the whole folder, not only `SmartDeadline.exe`.
+
 ### 4. Publish an update to phones
 
-On Windows, double-click `tool\publish-update.bat`. It raises the version number, builds the APK and publishes it as a GitHub Release. Phones that already have the app will see the update button light up. Always build on the same computer, because Android only accepts an update signed with the same key.
+On Windows, double-click `tool\publish-update.bat`. It raises the version number, builds the APK and publishes it as a GitHub Release. GitHub then builds the Windows app by itself and adds it to the same release as `SmartDeadline-Windows.zip`, which the download button above always points to (see `.github/workflows/windows-release.yml`; it needs the `SUPABASE_PUBLISHABLE_KEY` repository secret). Phones that already have the app will see the update button light up. Always build on the same computer, because Android only accepts an update signed with the same key.
 
 ## Running the checks
 

@@ -126,6 +126,9 @@ Future<void> main() async {
 /// Push is optional: without Firebase settings the app still works and shows
 /// notification history, but this device receives no phone reminders.
 Future<FirebasePushPlatform?> _startFirebase() async {
+  // Push notifications come through Firebase Cloud Messaging, which only
+  // runs on phones. The Windows build skips it and works without push.
+  if (!Platform.isAndroid && !Platform.isIOS) return null;
   final firebase = FirebaseConfig.fromEnvironment();
   if (firebase == null) return null;
   try {
