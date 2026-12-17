@@ -1,5 +1,7 @@
-# Builds a new Smart Deadline APK and publishes it as a GitHub Release.
-# Phones with the app installed then see the round update button light up.
+# Builds a new Smart Deadline APK and Windows app and publishes them as a
+# GitHub Release. Phones with the app installed then see the round update
+# button light up, and the README's Windows download link points to the new
+# SmartDeadline-Windows.zip.
 #
 # Run it by double-clicking tool\publish-update.bat, or from PowerShell:
 #   powershell -ExecutionPolicy Bypass -File tool\publish-update.ps1
@@ -92,6 +94,30 @@ $apk = Join-Path $AppDir "build\app\outputs\flutter-apk\SmartDeadline-$version.a
 Copy-Item (Join-Path $AppDir 'build\app\outputs\flutter-apk\app-release.apk') $apk -Force
 $title = "Smart Deadline $version"
 
+# 3b. Build the Windows app. Visual Studio with the "Desktop development with
+#     C++" workload is needed for this. If it fails, the phone update is still
+#     published, only without the Windows download.
+$assets = @($apk)
+$windowsZip = Join-Path $AppDir 'build\SmartDeadline-Windows.zip'
+Push-Location $AppDir
+try {
+    flutter build windows --release "--dart-define-from-file=build-settings.json"
+    $windowsOk = $LASTEXITCODE -eq 0
+} catch {
+    $windowsOk = $false
+} finally {
+    Pop-Location
+}
+if ($windowsOk) {
+    # The file name stays the same in every release, so the README can link
+    # straight to the newest one.
+    if (Test-Path $windowsZip) { Remove-Item $windowsZip -Force }
+    Compress-Archive -Path (Join-Path $AppDir 'build\windows\x64\runner\Release\*') -DestinationPath $windowsZip
+    $assets += $windowsZip
+} else {
+    Write-Host 'The Windows build failed, so this release will only have the phone app.' -ForegroundColor Yellow
+}
+
 # 4. Release notes, shown in the app under Settings > App updates.
 Write-Host ''
 Write-Host 'Describe this update for the users. Press Enter on an empty line to finish each list.' -ForegroundColor Cyan
@@ -118,7 +144,7 @@ $notesFile = Join-Path $AppDir "build\release-notes-$build.md"
 #    release page opens in the browser, ready for the APK to be dropped in.
 $gh = Get-Command gh -ErrorAction SilentlyContinue
 if ($gh) {
-    gh release create $tag $apk --repo $Repository --title $title --notes-file $notesFile
+    gh release create $tag @assets --repo $Repository --title $title --notes-file $notesFile
     if ($LASTEXITCODE -eq 0) {
         Write-Host ''
         Write-Host "Published $title. Phones will see the update button light up." -ForegroundColor Green
@@ -133,6 +159,9 @@ Start-Process explorer.exe "/select,`"$apk`""
 Write-Host ''
 Write-Host 'Almost done. In the GitHub page that just opened:' -ForegroundColor Green
 Write-Host "  1. Drag SmartDeadline-$version.apk from the folder window into the box that says 'Attach binaries'."
+if ($windowsOk) {
+    Write-Host "     Also drag $windowsZip there, for the Windows download."
+}
 Write-Host '  2. Wait for the upload to finish, then click the green "Publish release" button.'
 Write-Host "Leave the tag ($tag), title and description as they are. You can still edit the description there."
 Write-Host ''
