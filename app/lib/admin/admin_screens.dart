@@ -8,6 +8,7 @@ import '../l10n/l10n.dart';
 import '../notifications/notification_screen.dart';
 import '../sync/live_updates.dart';
 import '../theme/app_theme.dart';
+import '../theme/appearance_settings.dart';
 import '../theme/warm_widgets.dart';
 import 'admin_data.dart';
 
@@ -78,6 +79,7 @@ class _AdminShellState extends State<AdminShell> {
       },
       child: wide
           ? Scaffold(
+              backgroundColor: scaffoldCanvasColor(context),
               body: Row(
                 children: [
                   NavigationRail(
@@ -120,6 +122,7 @@ class _AdminShellState extends State<AdminShell> {
               ),
             )
           : Scaffold(
+              backgroundColor: scaffoldCanvasColor(context),
               body: body,
               bottomNavigationBar: DecoratedBox(
                 decoration: BoxDecoration(
@@ -218,6 +221,7 @@ class _AdminOverviewScreenState extends State<AdminOverviewScreen>
     final overview = _overview;
     final ruleEditor = widget.ruleEditor;
     return Scaffold(
+      backgroundColor: scaffoldCanvasColor(context),
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: Text(labels.adminOverview),

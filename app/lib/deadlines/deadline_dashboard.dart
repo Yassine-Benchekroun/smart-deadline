@@ -19,6 +19,7 @@ import '../sync/live_updates.dart';
 import '../sync/stale_banner.dart';
 import '../tasks/my_tasks_section.dart';
 import '../theme/app_theme.dart';
+import '../theme/appearance_settings.dart';
 import '../theme/warm_widgets.dart';
 import '../voice/voice_task_page.dart';
 import '../whats_new/whats_new.dart';
@@ -453,6 +454,7 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
 
     if (wide) {
       return Scaffold(
+        backgroundColor: scaffoldCanvasColor(context),
         body: Row(
           children: [
             NavigationRail(
@@ -498,6 +500,7 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
     }
 
     return Scaffold(
+      backgroundColor: scaffoldCanvasColor(context),
       body: body,
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
@@ -591,6 +594,7 @@ class _DashboardHome extends StatelessWidget {
     final wide =
         MediaQuery.sizeOf(context).width >= SmartDeadlineTheme.railBreakpoint;
     return Scaffold(
+      backgroundColor: scaffoldCanvasColor(context),
       appBar: wide
           ? null
           : AppBar(
@@ -1097,11 +1101,11 @@ class _DashboardHome extends StatelessWidget {
     final palette = DeadlineStatusPalette.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final tone = status == null || count == 0
-        ? null
-        : palette.forStatus(status);
-    final bg = tone?.background ?? palette.insetSurface;
-    final fg = tone?.foreground ?? scheme.onSurface;
+    final statusTone = status == null ? null : palette.forStatus(status);
+    final activeTone = count > 0 ? statusTone : null;
+    final bg = activeTone?.background ?? palette.insetSurface;
+    final fg = activeTone?.foreground ?? scheme.onSurface;
+    final iconColor = statusTone?.foreground ?? scheme.primary;
     final formatted = MaterialLocalizations.of(context).formatDecimal(count);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1120,7 +1124,7 @@ class _DashboardHome extends StatelessWidget {
                     ? Icons.layers_outlined
                     : deadlineStatusIconData(status),
                 size: 16,
-                color: tone?.foreground ?? scheme.onSurfaceVariant,
+                color: iconColor,
               ),
               const Spacer(),
               Text(
@@ -1141,7 +1145,7 @@ class _DashboardHome extends StatelessWidget {
                 TextSpan(
                   text: label,
                   style: theme.textTheme.labelMedium?.copyWith(
-                    color: tone?.foreground ?? scheme.onSurfaceVariant,
+                    color: activeTone?.foreground ?? scheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

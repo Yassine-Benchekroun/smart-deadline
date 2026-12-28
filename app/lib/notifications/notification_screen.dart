@@ -7,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
 import '../sync/live_updates.dart';
 import '../theme/app_theme.dart';
+import '../theme/appearance_settings.dart';
 import '../theme/warm_widgets.dart';
 import 'notification_models.dart';
 import 'notification_repository.dart';
@@ -247,6 +248,7 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen>
     final labels = context.l10n;
     final card = _pushCard(labels);
     return Scaffold(
+      backgroundColor: scaffoldCanvasColor(context),
       appBar: AppBar(
         automaticallyImplyLeading: false,
         leading: widget.onClose == null

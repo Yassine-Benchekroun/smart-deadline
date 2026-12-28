@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../sync/live_updates.dart';
 import '../theme/app_theme.dart';
+import '../theme/appearance_settings.dart';
 import '../theme/warm_widgets.dart';
 import 'deadline_labels.dart';
 import 'deadline_models.dart';
@@ -92,6 +93,7 @@ class _DeadlineHistoryScreenState extends State<DeadlineHistoryScreen>
   Widget build(BuildContext context) {
     final language = Localizations.localeOf(context).languageCode;
     return Scaffold(
+      backgroundColor: scaffoldCanvasColor(context),
       appBar: AppBar(
         automaticallyImplyLeading: false,
         leading: widget.onClose == null

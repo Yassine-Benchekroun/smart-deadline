@@ -3,6 +3,7 @@ import 'package:intl/intl.dart' show DateFormat;
 
 import '../l10n/l10n.dart';
 import '../theme/app_theme.dart';
+import '../theme/appearance_settings.dart';
 import '../theme/warm_widgets.dart';
 import 'calendar_dates.dart';
 import 'deadline_labels.dart';
@@ -110,6 +111,7 @@ class _DeadlineCalendarState extends State<DeadlineCalendar> {
     final wide =
         MediaQuery.sizeOf(context).width >= SmartDeadlineTheme.railBreakpoint;
     return Scaffold(
+      backgroundColor: scaffoldCanvasColor(context),
       appBar: wide
           ? null
           : AppBar(

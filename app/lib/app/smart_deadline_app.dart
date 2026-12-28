@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../admin/admin_data.dart';
@@ -7,6 +9,8 @@ import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
 import '../sync/live_updates.dart';
 import '../theme/app_theme.dart';
+import '../theme/appearance_settings.dart';
+import '../theme/living_background.dart';
 import '../theme/warm_widgets.dart';
 import '../update/app_update.dart';
 import '../update/update_button.dart';
@@ -40,7 +44,20 @@ class SmartDeadlineApp extends StatefulWidget {
 }
 
 class _SmartDeadlineAppState extends State<SmartDeadlineApp> {
+  final _appearance = AppearanceController();
   Locale? _locale;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_appearance.load());
+  }
+
+  @override
+  void dispose() {
+    _appearance.dispose();
+    super.dispose();
+  }
 
   void _setLanguage(String? language) {
     final locale = appLanguageNames.containsKey(language)
@@ -50,32 +67,45 @@ class _SmartDeadlineAppState extends State<SmartDeadlineApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    onGenerateTitle: (context) => context.l10n.appTitle,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    locale: _locale,
-    builder: widget.updater == null
-        ? null
-        : (context, child) =>
-              UpdateLayer(updater: widget.updater!, child: child!),
-    theme: SmartDeadlineTheme.light(),
-    darkTheme: SmartDeadlineTheme.dark(),
-    home: widget.repository == null
-        ? _StartupScreen(
-            startupFailed: widget.startupFailed,
-            onLanguageChanged: _setLanguage,
-          )
-        : AuthGate(
-            repository: widget.repository!,
-            catalogBuilder: widget.catalogBuilder,
-            dashboardBuilder: widget.dashboardBuilder,
-            liveUpdates: widget.liveUpdates,
-            adminData: widget.adminData,
-            ruleEditor: widget.ruleEditor,
-            onLanguageChanged: _setLanguage,
-          ),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _appearance,
+    builder: (context, _) => AppearanceScope(
+      controller: _appearance,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        onGenerateTitle: (context) => context.l10n.appTitle,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: _locale,
+        themeMode: _appearance.themeMode,
+        builder: (context, child) {
+          Widget content = child ?? const SizedBox.shrink();
+          if (widget.updater != null) {
+            content = UpdateLayer(updater: widget.updater!, child: content);
+          }
+          return LivingSkyBackdrop(
+            enabled: _appearance.livingBackground,
+            child: content,
+          );
+        },
+        theme: SmartDeadlineTheme.light(),
+        darkTheme: SmartDeadlineTheme.dark(),
+        home: widget.repository == null
+            ? _StartupScreen(
+                startupFailed: widget.startupFailed,
+                onLanguageChanged: _setLanguage,
+              )
+            : AuthGate(
+                repository: widget.repository!,
+                catalogBuilder: widget.catalogBuilder,
+                dashboardBuilder: widget.dashboardBuilder,
+                liveUpdates: widget.liveUpdates,
+                adminData: widget.adminData,
+                ruleEditor: widget.ruleEditor,
+                onLanguageChanged: _setLanguage,
+              ),
+      ),
+    ),
   );
 }
 
@@ -94,6 +124,7 @@ class _StartupScreen extends StatelessWidget {
     final text = context.l10n;
 
     return Scaffold(
+      backgroundColor: scaffoldCanvasColor(context),
       appBar: AppBar(actions: [LanguageMenu(onSelected: onLanguageChanged)]),
       body: SafeArea(
         child: Center(

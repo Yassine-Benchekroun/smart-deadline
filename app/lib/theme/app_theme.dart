@@ -90,12 +90,12 @@ class DeadlineStatusPalette extends ThemeExtension<DeadlineStatusPalette> {
     ),
     unconfigured: StatusTone(
       foreground: Color(0xFFC7BFB4),
-      background: Color(0xFF2B2621),
-      border: Color(0xFF443D35),
+      background: Color(0xFF2F2A24),
+      border: Color(0xFF4B4339),
     ),
-    cardBorder: Color(0xFF3D362E),
-    insetSurface: Color(0xFF2A2520),
-    iconMedallion: Color(0xFF2E2923),
+    cardBorder: Color(0xFF463E35),
+    insetSurface: Color(0xFF302B25),
+    iconMedallion: Color(0xFF352F28),
   );
 
   final StatusTone valid;
@@ -226,20 +226,20 @@ abstract final class SmartDeadlineTheme {
     return _buildTheme(
       scheme: scheme,
       palette: DeadlineStatusPalette.light,
-      cardColor: card,
+      cardColor: const Color(0xEBFFFFFF),
       navSurface: card,
     );
   }
 
   static ThemeData dark() {
-    const ground = Color(0xFF161412);
-    const card = Color(0xFF211E1A);
-    const inset = Color(0xFF2B2621);
-    const insetHigh = Color(0xFF352F29);
-    const border = Color(0xFF3D362E);
-    const borderStrong = Color(0xFF7A7065);
+    const ground = Color(0xFF141210);
+    const card = Color(0xFF25211C);
+    const inset = Color(0xFF302B25);
+    const insetHigh = Color(0xFF3A342D);
+    const border = Color(0xFF463E35);
+    const borderStrong = Color(0xFF867B6E);
     const textPrimary = Color(0xFFF5F0E8);
-    const textSecondary = Color(0xFFC2B9AC);
+    const textSecondary = Color(0xFFC7BEB1);
     const action = Color(0xFF60A5FA);
     const actionInk = Color(0xFF0D1B36);
     const actionSoft = Color(0xFF1C3459);
@@ -283,7 +283,7 @@ abstract final class SmartDeadlineTheme {
     return _buildTheme(
       scheme: scheme,
       palette: DeadlineStatusPalette.dark,
-      cardColor: card,
+      cardColor: const Color(0xE025211C),
       navSurface: card,
     );
   }
@@ -355,7 +355,7 @@ abstract final class SmartDeadlineTheme {
     return base.copyWith(
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
-        backgroundColor: scheme.surface,
+        backgroundColor: Colors.transparent,
         foregroundColor: scheme.onSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,

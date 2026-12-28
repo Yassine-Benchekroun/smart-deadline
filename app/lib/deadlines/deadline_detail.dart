@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../catalog/catalog_icons.dart';
 import '../l10n/l10n.dart';
 import '../theme/app_theme.dart';
+import '../theme/appearance_settings.dart';
 import '../theme/warm_widgets.dart';
 import 'deadline_labels.dart';
 import 'deadline_metadata_editor.dart';
@@ -228,6 +229,7 @@ class _DeadlineDetailScreenState extends State<DeadlineDetailScreen> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
+        backgroundColor: scaffoldCanvasColor(context),
         appBar: AppBar(
           automaticallyImplyLeading: !_busy,
           leading: !_busy && widget.onClose != null

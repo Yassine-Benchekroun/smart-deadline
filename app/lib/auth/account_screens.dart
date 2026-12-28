@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
 import '../sync/live_updates.dart';
+import '../theme/appearance_settings.dart';
 import '../theme/warm_widgets.dart';
 import '../update/updates_page.dart';
 import 'auth_form.dart';
@@ -103,6 +104,7 @@ class _AccountPageState extends State<AccountPage> {
                   semanticsLabel: text.savingLanguage,
                 ),
               ),
+            const AppearanceControls(),
             const Divider(height: 24),
             ListTile(
               leading: const WarmIconBadge(

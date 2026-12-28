@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
+import '../theme/appearance_settings.dart';
 
 enum AuthFieldKind { email, password, code, text }
 
@@ -40,6 +41,7 @@ class AuthPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: scaffoldCanvasColor(context),
     appBar: AppBar(title: Text(title), actions: actions),
     body: SafeArea(
       child: SingleChildScrollView(
