@@ -43,11 +43,13 @@ class AuthPage extends StatelessWidget {
     appBar: AppBar(title: Text(title), actions: actions),
     body: SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: child,
+            constraints: const BoxConstraints(maxWidth: 540),
+            child: Card(
+              child: Padding(padding: const EdgeInsets.all(20), child: child),
+            ),
           ),
         ),
       ),

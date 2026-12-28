@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../catalog/catalog_icons.dart';
 import '../l10n/l10n.dart';
+import '../theme/app_theme.dart';
+import '../theme/warm_widgets.dart';
 import 'deadline_labels.dart';
 import 'deadline_metadata_editor.dart';
 import 'deadline_models.dart';
@@ -237,118 +239,294 @@ class _DeadlineDetailScreenState extends State<DeadlineDetailScreen> {
           ),
         ),
         body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (_busy) const LinearProgressIndicator(),
-              if (record != null) ...[
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(catalogIcon(record.icon)),
-                  title: Text(
-                    record.nameFor(
-                          Localizations.localeOf(context).languageCode,
-                        ) ??
-                        context.l10n.catalogNameUnavailable,
-                    style: theme.textTheme.titleLarge,
-                  ),
-                  subtitle: widget.groupName == null
-                      ? null
-                      : Text(widget.groupName!),
-                ),
-                if (_editing && record.endDate != null)
-                  Text(
-                    DeadlineDetailLabel.previousDates.of(context),
-                    style: theme.textTheme.titleMedium,
-                  ),
-                if (!_editing || record.endDate != null) ...[
-                  _DateValue(
-                    label: DeadlineDetailLabel.startDate,
-                    value: record.startDate,
-                  ),
-                  _DateValue(
-                    label: DeadlineDetailLabel.endDate,
-                    value: record.endDate,
-                  ),
-                ],
-                if (_editing) ...[
-                  const SizedBox(height: 16),
-                  Text(
-                    DeadlineDetailLabel.newDates.of(context),
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  _DateValue(
-                    label: DeadlineDetailLabel.newStartPreview,
-                    value: _today,
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: _busy || _needsReload ? null : _chooseEnd,
-                    icon: const Icon(Icons.date_range_outlined),
-                    label: Text(
-                      _endDate == null
-                          ? DeadlineDetailLabel.chooseEndDate.of(context)
-                          : '${DeadlineDetailLabel.newEndDate.of(context)} · ${formatDeadlineDate(context, _endDate!)}',
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                children: [
+                  if (_busy)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: LinearProgressIndicator(),
                     ),
-                  ),
+                  if (record != null) ...[
+                    Builder(
+                      builder: (context) {
+                        final status = record.statusOn(_today);
+                        final tone = DeadlineStatusPalette.of(context)
+                            .forStatus(status);
+                        final days = record.remainingDays(_today);
+                        final dayText = days == null
+                            ? null
+                            : days < 0
+                            ? context.l10n.dashboardOverdue(-days)
+                            : context.l10n.dashboardRemaining(days);
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 14),
+                          child: Padding(
+                            padding: const EdgeInsets.all(18),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    WarmIconBadge(
+                                      icon: catalogIcon(record.icon),
+                                      size: 46,
+                                      iconSize: 22,
+                                      foreground: tone.foreground,
+                                      background: tone.background,
+                                    ),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            record.nameFor(
+                                                  Localizations.localeOf(
+                                                    context,
+                                                  ).languageCode,
+                                                ) ??
+                                                context
+                                                    .l10n
+                                                    .catalogNameUnavailable,
+                                            style: theme.textTheme.titleLarge,
+                                          ),
+                                          if (widget.groupName case final g?)
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                top: 2,
+                                              ),
+                                              child: Text(
+                                                g,
+                                                style: theme
+                                                    .textTheme
+                                                    .bodyMedium
+                                                    ?.copyWith(
+                                                      color: theme
+                                                          .colorScheme
+                                                          .onSurfaceVariant,
+                                                    ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 14),
+                                WarmStatusPill(
+                                  tone: tone,
+                                  icon: deadlineStatusIconData(status),
+                                  label: deadlineStatusLabel(
+                                    context.l10n,
+                                    status,
+                                  ),
+                                  trailing: dayText,
+                                ),
+                                if (_editing && record.endDate != null) ...[
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    DeadlineDetailLabel.previousDates.of(
+                                      context,
+                                    ),
+                                    style: theme.textTheme.titleSmall,
+                                  ),
+                                ],
+                                if (!_editing || record.endDate != null) ...[
+                                  const SizedBox(height: 12),
+                                  WarmInsetPanel(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        _DateValue(
+                                          label: DeadlineDetailLabel.startDate,
+                                          value: record.startDate,
+                                        ),
+                                        const Divider(height: 20),
+                                        _DateValue(
+                                          label: DeadlineDetailLabel.endDate,
+                                          value: record.endDate,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    if (_editing)
+                      Card(
+                        margin: const EdgeInsets.only(bottom: 14),
+                        child: Padding(
+                          padding: const EdgeInsets.all(18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                DeadlineDetailLabel.newDates.of(context),
+                                style: theme.textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 12),
+                              WarmInsetPanel(
+                                child: _DateValue(
+                                  label: DeadlineDetailLabel.newStartPreview,
+                                  value: _today,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              OutlinedButton.icon(
+                                onPressed: _busy || _needsReload
+                                    ? null
+                                    : _chooseEnd,
+                                icon: const Icon(Icons.date_range_outlined),
+                                label: Text(
+                                  _endDate == null
+                                      ? DeadlineDetailLabel.chooseEndDate.of(
+                                          context,
+                                        )
+                                      : '${DeadlineDetailLabel.newEndDate.of(context)} · ${formatDeadlineDate(context, _endDate!)}',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                  if (_notice case final notice?)
+                    Card(
+                      margin: const EdgeInsets.only(bottom: 14),
+                      color: theme.colorScheme.secondaryContainer,
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            notice.of(context),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSecondaryContainer,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (_needsReload)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: OutlinedButton.icon(
+                        onPressed: _busy ? null : _reload,
+                        icon: const Icon(Icons.refresh),
+                        label: Text(DeadlineDetailLabel.reload.of(context)),
+                      ),
+                    ),
+                  if (record != null && widget.canEdit && !_needsReload)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _editing
+                          ? Wrap(
+                              spacing: 12,
+                              runSpacing: 8,
+                              children: [
+                                FilledButton(
+                                  onPressed: _busy || _endDate == null
+                                      ? null
+                                      : _save,
+                                  child: Text(
+                                    DeadlineDetailLabel.save.of(context),
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: _busy ? null : () => _edit(false),
+                                  child: Text(context.l10n.cancel),
+                                ),
+                              ],
+                            )
+                          : Wrap(
+                              spacing: 12,
+                              runSpacing: 8,
+                              children: [
+                                FilledButton(
+                                  onPressed: _busy ? null : () => _edit(true),
+                                  child: Text(action.of(context)),
+                                ),
+                                if (widget.canEditDetails)
+                                  OutlinedButton.icon(
+                                    onPressed: _busy ? null : _saveMetadata,
+                                    icon: const Icon(Icons.edit_outlined),
+                                    label: Text(
+                                      DeadlineDetailLabel.editDetails.of(
+                                        context,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                    )
+                  else if (record != null &&
+                      widget.canEditDetails &&
+                      !_editing &&
+                      !_needsReload)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: OutlinedButton.icon(
+                          onPressed: _busy ? null : _saveMetadata,
+                          icon: const Icon(Icons.edit_outlined),
+                          label: Text(
+                            DeadlineDetailLabel.editDetails.of(context),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (record?.amountMad != null ||
+                      (record?.notes?.isNotEmpty ?? false))
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (record?.amountMad case final amount?) ...[
+                              Text(
+                                DeadlineDetailLabel.amount.of(context),
+                                style: theme.textTheme.labelMedium,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                formatDeadlineAmount(context, amount),
+                                style: tabularStyle(
+                                  theme.textTheme.titleMedium,
+                                ),
+                              ),
+                              if (record?.notes?.isNotEmpty ?? false)
+                                const Divider(height: 24),
+                            ],
+                            if (record?.notes case final notes?
+                                when notes.isNotEmpty) ...[
+                              Text(
+                                DeadlineDetailLabel.notes.of(context),
+                                style: theme.textTheme.labelMedium,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(notes, style: theme.textTheme.bodyLarge),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
                 ],
-              ],
-              if (_notice case final notice?)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(notice.of(context)),
-                  ),
-                ),
-              if (_needsReload)
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _reload,
-                  icon: const Icon(Icons.refresh),
-                  label: Text(DeadlineDetailLabel.reload.of(context)),
-                ),
-              if (record != null && widget.canEdit && !_needsReload)
-                if (_editing)
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 8,
-                    children: [
-                      FilledButton(
-                        onPressed: _busy || _endDate == null ? null : _save,
-                        child: Text(DeadlineDetailLabel.save.of(context)),
-                      ),
-                      TextButton(
-                        onPressed: _busy ? null : () => _edit(false),
-                        child: Text(context.l10n.cancel),
-                      ),
-                    ],
-                  )
-                else
-                  FilledButton(
-                    onPressed: _busy ? null : () => _edit(true),
-                    child: Text(action.of(context)),
-                  ),
-              if (record != null &&
-                  widget.canEditDetails &&
-                  !_editing &&
-                  !_needsReload)
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _saveMetadata,
-                  icon: const Icon(Icons.edit_outlined),
-                  label: Text(DeadlineDetailLabel.editDetails.of(context)),
-                ),
-              if (record?.amountMad case final amount?)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(DeadlineDetailLabel.amount.of(context)),
-                  subtitle: Text(formatDeadlineAmount(context, amount)),
-                ),
-              if (record?.notes case final notes? when notes.isNotEmpty)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(DeadlineDetailLabel.notes.of(context)),
-                  subtitle: Text(notes),
-                ),
-            ],
+              ),
+            ),
           ),
         ),
       ),
@@ -363,14 +541,27 @@ class _DateValue extends StatelessWidget {
   final DateTime? value;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    title: Text(label.of(context)),
-    subtitle: value == null
-        ? Text(DeadlineDetailLabel.noDate.of(context))
-        : Text(
-            formatDeadlineDate(context, value!),
-            textDirection: TextDirection.ltr,
-          ),
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label.of(context), style: theme.textTheme.labelMedium),
+        const SizedBox(height: 4),
+        value == null
+            ? Text(
+                DeadlineDetailLabel.noDate.of(context),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              )
+            : Text(
+                formatDeadlineDate(context, value!),
+                textDirection: TextDirection.ltr,
+                style: tabularStyle(theme.textTheme.titleMedium)
+                    .copyWith(fontWeight: FontWeight.w600),
+              ),
+      ],
+    );
+  }
 }

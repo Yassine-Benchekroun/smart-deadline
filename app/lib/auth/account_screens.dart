@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
 import '../sync/live_updates.dart';
+import '../theme/warm_widgets.dart';
 import '../update/updates_page.dart';
 import 'auth_form.dart';
 import 'auth_repository.dart';
@@ -76,12 +77,17 @@ class _AccountPageState extends State<AccountPage> {
               Semantics(liveRegion: true, child: Text(message)),
             if (widget.onOpenCatalog case final openCatalog?)
               ListTile(
-                leading: const Icon(Icons.category_outlined),
+                leading: const WarmIconBadge(
+                  icon: Icons.category_outlined,
+                  size: 38,
+                  iconSize: 19,
+                ),
                 title: Text(text.catalogTitle),
                 subtitle: Text(text.catalogSettingsSubtitle),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: openCatalog,
               ),
+            const SizedBox(height: 8),
             LanguagePicker(
               onChanged: widget.savingLanguage
                   ? null
@@ -91,18 +97,41 @@ class _AccountPageState extends State<AccountPage> {
                     },
             ),
             if (widget.savingLanguage)
-              LinearProgressIndicator(semanticsLabel: text.savingLanguage),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: LinearProgressIndicator(
+                  semanticsLabel: text.savingLanguage,
+                ),
+              ),
+            const Divider(height: 24),
             ListTile(
+              leading: const WarmIconBadge(
+                icon: Icons.badge_outlined,
+                size: 38,
+                iconSize: 19,
+              ),
               title: Text(text.displayName),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _open(_AccountView.name),
             ),
             ListTile(
+              leading: const WarmIconBadge(
+                icon: Icons.lock_outline,
+                size: 38,
+                iconSize: 19,
+              ),
               title: Text(text.changePassword),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _open(_AccountView.password),
             ),
             ListTile(
+              leading: WarmIconBadge(
+                icon: Icons.delete_outline,
+                size: 38,
+                iconSize: 19,
+                foreground: Theme.of(context).colorScheme.error,
+                background: Theme.of(context).colorScheme.errorContainer,
+              ),
               title: Text(text.deleteAccount),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _open(_AccountView.remove),
@@ -111,7 +140,11 @@ class _AccountPageState extends State<AccountPage> {
             if (widget.onSwitchAccount case final switchAccount?)
               ListTile(
                 key: const ValueKey('switch-account'),
-                leading: const Icon(Icons.switch_account_outlined),
+                leading: const WarmIconBadge(
+                  icon: Icons.switch_account_outlined,
+                  size: 38,
+                  iconSize: 19,
+                ),
                 title: Text(text.switchAccount),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: switchAccount,

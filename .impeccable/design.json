@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-28T18:40:00Z",
+  "title": "Design System: Smart Deadline",
+  "extensions": {
+    "colorMeta": {
+      "royal-cobalt": {
+        "role": "primary",
+        "displayName": "Royal Cobalt",
+        "canonical": "#1D4ED8",
+        "tonalRamp": ["#0D1B36", "#162E66", "#1E3A8A", "#1D4ED8", "#3B82F6", "#60A5FA", "#93C5FD", "#DBEAFE"]
+      },
+      "oat-ground": {
+        "role": "neutral",
+        "displayName": "Oat Ground",
+        "canonical": "#F5F0E8",
+        "tonalRamp": ["#161412", "#2A2520", "#4E463E", "#7A7065", "#A89E91", "#DFD6C7", "#EFE8DC", "#F5F0E8"]
+      },
+      "pure-card": {
+        "role": "neutral",
+        "displayName": "Pure Card",
+        "canonical": "#FFFFFF",
+        "tonalRamp": ["#211E1A", "#352F29", "#5E564D", "#8C8275", "#BFB4A4", "#DFD6C7", "#FAF7F2", "#FFFFFF"]
+      },
+      "espresso-ink": {
+        "role": "neutral",
+        "displayName": "Espresso Ink",
+        "canonical": "#231F1B",
+        "tonalRamp": ["#110F0D", "#231F1B", "#3A342D", "#5E564D", "#8C8275", "#B9B0A4", "#DFD6C7", "#F5F0E8"]
+      },
+      "garnet-expired": {
+        "role": "semantic",
+        "displayName": "Garnet Expired",
+        "canonical": "#881337",
+        "tonalRamp": ["#421423", "#64112B", "#881337", "#BE123C", "#E11D48", "#FB7185", "#FDA4AF", "#FFE4E6"]
+      },
+      "crimson-urgent": {
+        "role": "semantic",
+        "displayName": "Crimson Urgent",
+        "canonical": "#B91C1C",
+        "tonalRamp": ["#431616", "#7F1D1D", "#991B1B", "#B91C1C", "#DC2626", "#F87171", "#FCA5A5", "#FEE2E2"]
+      },
+      "ochre-upcoming": {
+        "role": "semantic",
+        "displayName": "Ochre Upcoming",
+        "canonical": "#9A3412",
+        "tonalRamp": ["#3E210F", "#6B3818", "#9A3412", "#C2410C", "#EA580C", "#FB923C", "#FDBA74", "#FFEDD5"]
+      },
+      "emerald-valid": {
+        "role": "semantic",
+        "displayName": "Emerald Valid",
+        "canonical": "#166534",
+        "tonalRamp": ["#133420", "#14532D", "#166534", "#15803D", "#22C55E", "#4ADE80", "#86EFAC", "#DCFCE7"]
+      }
+    },
+    "typographyMeta": {
+      "page-title": { "displayName": "Page Title", "purpose": "Top AppBar screen titles across Home, Calendar, Detail, Notifications, History, and Admin." },
+      "section-title": { "displayName": "Section & Card Title", "purpose": "Section headers, document titles, and category folder names." },
+      "body-default": { "displayName": "Body Default", "purpose": "General prose, notes, empty states, and list subtitles." },
+      "label-strong": { "displayName": "Label Strong", "purpose": "Primary, secondary, and FAB action labels." },
+      "meta-label": { "displayName": "Meta Label", "purpose": "Semantic status pills, date labels, and compact metadata." },
+      "tabular-data": { "displayName": "Tabular Numerics", "purpose": "Aligned dates (DD/MM/YYYY), day counts, status metrics, and MAD currency values." }
+    },
+    "shadows": [
+      { "name": "flat-hairline", "value": "none", "purpose": "Cards, sheets, and navigation use elevation 0 with a single 1dp warm hairline border." }
+    ],
+    "motion": [
+      { "name": "state-transition", "value": "200ms cubic-bezier(0.2, 0, 0, 1)", "purpose": "Material 3 standard easing for tab switches, expansion tiles, and button press feedback; respects Reduce Motion." }
+    ],
+    "breakpoints": [
+      { "name": "overview-3col", "value": "520px" },
+      { "name": "desktop-rail", "value": "900px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Action Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Pill-shaped Royal Cobalt action button reserved strictly for primary tappable actions like Renew and Save.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Renew</button>",
+      "css": ".ds-btn-primary { background: #1D4ED8; color: #FFFFFF; border: none; border-radius: 999px; min-height: 48px; padding: 12px 22px; font: 600 14px/1.3 Roboto, 'Segoe UI', sans-serif; cursor: pointer; transition: background 180ms ease; } .ds-btn-primary:hover { background: #1E40AF; } .ds-btn-primary:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; } .ds-btn-primary:active { background: #1E3A8A; }"
+    },
+    {
+      "name": "Secondary Outlined Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Pill-shaped neutral outlined button for secondary actions like Edit notes and amount or Add another copy.",
+      "html": "<button class=\"ds-btn-secondary\" type=\"button\">Edit notes and amount</button>",
+      "css": ".ds-btn-secondary { background: #FFFFFF; color: #231F1B; border: 1px solid #8C8275; border-radius: 999px; min-height: 48px; padding: 12px 18px; font: 600 14px/1.3 Roboto, 'Segoe UI', sans-serif; cursor: pointer; transition: background 180ms ease; } .ds-btn-secondary:hover { background: #F6F1E9; } .ds-btn-secondary:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; } .ds-btn-secondary:active { background: #EFE8DC; }"
+    },
+    {
+      "name": "Semantic Status Pill",
+      "kind": "chip",
+      "refersTo": "status-pill-expired",
+      "description": "High-contrast pill pairing semantic tint, hairline border, icon, and plain localized urgency text.",
+      "html": "<span class=\"ds-pill-expired\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"16\" x2=\"12.01\" y2=\"16\"/></svg>Expired · 2 days overdue</span>",
+      "css": ".ds-pill-expired { display: inline-flex; align-items: center; gap: 6px; background: #FFE4E6; color: #881337; border: 1px solid #FECDD3; border-radius: 999px; padding: 5px 10px; font: 600 12px/1.3 Roboto, 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Needs Attention Action Card",
+      "kind": "card",
+      "refersTo": "card-surface",
+      "description": "20px white card pinned at the top of Home for overdue and urgent documents with direct one-tap Renew.",
+      "html": "<div class=\"ds-attention-card\"><div class=\"ds-att-top\"><div class=\"ds-medallion\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z\"/></svg></div><div><div class=\"ds-att-title\">Assurance automobile</div><div class=\"ds-att-sub\">Car 1 · 26/12/2026</div></div></div><div class=\"ds-att-foot\"><span class=\"ds-pill-expired\">Expired · 2 days overdue</span><button class=\"ds-btn-primary\" type=\"button\">Renew</button></div></div>",
+      "css": ".ds-attention-card { background: #FFFFFF; border: 1px solid #DFD6C7; border-radius: 20px; padding: 16px; font-family: Roboto, 'Segoe UI', sans-serif; display: flex; flex-direction: column; gap: 14px; } .ds-att-top { display: flex; align-items: center; gap: 12px; } .ds-medallion { width: 40px; height: 40px; border-radius: 13px; background: #FFE4E6; color: #881337; display: flex; align-items: center; justify-content: center; } .ds-att-title { font-size: 16px; font-weight: 600; color: #231F1B; } .ds-att-sub { font-size: 12px; color: #5E564D; font-variant-numeric: tabular-nums; } .ds-att-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .ds-pill-expired { background: #FFE4E6; color: #881337; border: 1px solid #FECDD3; border-radius: 999px; padding: 5px 10px; font: 600 12px/1.3 Roboto, sans-serif; } .ds-btn-primary { background: #1D4ED8; color: #FFFFFF; border: none; border-radius: 999px; min-height: 44px; padding: 10px 20px; font: 600 14px/1.2 Roboto, sans-serif; cursor: pointer; }"
+    },
+    {
+      "name": "Warm Text Input",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "14px warm-linen filled input field that transitions to a 2px Royal Cobalt focus border.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"Amount (MAD)\" value=\"3,400.00\" />",
+      "css": ".ds-input { background: #F6F1E9; color: #231F1B; border: 1px solid #DFD6C7; border-radius: 14px; padding: 14px 16px; font: 400 14px/1.4 Roboto, 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; outline: none; transition: border-color 150ms ease; } .ds-input:hover { border-color: #8C8275; } .ds-input:focus-visible { border: 2px solid #1D4ED8; padding: 13px 15px; }"
+    },
+    {
+      "name": "Bottom Navigation Bar",
+      "kind": "nav",
+      "refersTo": "nav-bar",
+      "description": "Persistent 80px white Material 3 bottom bar with warm hairline border and Cobalt Wash active pill.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item ds-nav-active\" href=\"#\"><span class=\"ds-nav-pill\">●</span>Home</a><a class=\"ds-nav-item\" href=\"#\"><span class=\"ds-nav-pill\">○</span>Calendar</a><a class=\"ds-nav-item\" href=\"#\"><span class=\"ds-nav-pill\">○</span>Alerts</a><a class=\"ds-nav-item\" href=\"#\"><span class=\"ds-nav-pill\">○</span>History</a><a class=\"ds-nav-item\" href=\"#\"><span class=\"ds-nav-pill\">○</span>Profile</a></nav>",
+      "css": ".ds-nav { background: #FFFFFF; border-top: 1px solid #DFD6C7; height: 80px; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; font-family: Roboto, 'Segoe UI', sans-serif; } .ds-nav-item { text-decoration: none; color: #5E564D; font-size: 12px; font-weight: 500; display: flex; flex-direction: column; align-items: center; gap: 4px; } .ds-nav-pill { width: 52px; height: 28px; border-radius: 14px; display: flex; align-items: center; justify-content: center; } .ds-nav-active { color: #1D4ED8; font-weight: 700; } .ds-nav-active .ds-nav-pill { background: #DBEAFE; color: #1D4ED8; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Warm Pocket",
+    "overview": "Smart Deadline is designed as a calm, warm, everyday household utility built for five-second phone checks in Morocco across English, French, and Arabic (RTL). Rather than adopting cold enterprise spreadsheets or generic stock Material teal-on-grey cards, the interface rests on a sunlit oat-stone ground (#F5F0E8 in light mode, warm obsidian #161412 in dark mode) topped with generously rounded white cards (20dp radius) and crisp 1dp warm hairline borders.\n\nEvery visual decision serves immediate family clarity: overdue and urgent documents surface first with plain-language status pills (combining semantic color, icon, and text) and a single vivid cobalt action color (#1D4ED8 light / #60A5FA dark) reserved strictly for tappable actions and active navigation. Inside cards, data shelves and status counters sit on borderless warm-linen recesses rather than nested boxes, keeping visual density calm even at 2× system font scaling.",
+    "keyCharacteristics": [
+      "Warm oat-stone light ground (#F5F0E8) and warm espresso dark ground (#161412) with zero cold blue-grey wash.",
+      "Soft-cornered 20dp elevated cards framed once with crisp 1dp warm taupe borders (#DFD6C7 / #3D362E) and elevation: 0.",
+      "Single saturated royal cobalt (#1D4ED8 / #60A5FA) reserved exclusively for interactive controls and active navigation.",
+      "High-contrast semantic status pills pairing color, Material icon, and localized text for Expired, Urgent, Upcoming, Valid, and Unconfigured states.",
+      "Tabular figures (FontFeature.tabularFigures()) on every date, countdown, counter, and MAD currency value, with first-class Arabic RTL mirroring."
+    ],
+    "rules": [
+      {
+        "name": "The Action-Only Cobalt Rule",
+        "body": "Reserve Royal Cobalt (#1D4ED8 light / #60A5FA dark) strictly for elements the user can press or currently selected navigation; decorative badges, category shells, and disabled buttons must drop cobalt completely.",
+        "section": "colors"
+      },
+      {
+        "name": "The Icon-Plus-Label Status Rule",
+        "body": "Never express deadline urgency through color alone—every status indicator pairs its semantic StatusTone with a distinct Material icon (error_outline, warning_amber_rounded, schedule, check_circle_outline, remove_circle_outline) and plain localized label.",
+        "section": "colors"
+      },
+      {
+        "name": "The Border-Once Rule",
+        "body": "Warm Pocket uses flat tonal elevation (elevation: 0) paired with a single 1dp warm hairline border (#DFD6C7 light / #3D362E dark) on top-level cards, dialogs, and navigation chrome—never combining blurred drop shadows with borders, and never drawing bordered cards inside bordered cards.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do read every color and semantic status tone from SmartDeadlineTheme and DeadlineStatusPalette.of(context) in app/lib/theme/app_theme.dart so light and dark modes stay synchronized.",
+      "Do use tabularStyle(...) (FontFeature.tabularFigures()) on every date (DD/MM/YYYY), countdown, counter, and MAD currency amount.",
+      "Do keep all touch targets at least 48×48dp, use directional layout widgets (EdgeInsetsDirectional, AlignmentDirectional), and verify 2× text scaling in EN, FR, and AR.",
+      "Do separate items inside an expanded card with 1dp Divider lines or borderless WarmInsetPanel shelves (14dp radius).",
+      "Do keep navigation labels concise enough to remain single-line at 390dp across English, French, and Arabic."
+    ],
+    "donts": [
+      "Don't nest a bordered Card inside another bordered Card.",
+      "Don't add eyebrow kickers above section headings or one-sided accent stripes on rounded cards.",
+      "Don't use Royal Cobalt (#1D4ED8 / #60A5FA) on non-interactive decorative badges, static category icons, or disabled buttons.",
+      "Don't stack drop shadows on top of 1dp card borders—cards use elevation: 0 plus a single warm hairline border.",
+      "Don't rely on color alone for deadline status; always render both the semantic icon and localized status text."
+    ]
+  }
+}

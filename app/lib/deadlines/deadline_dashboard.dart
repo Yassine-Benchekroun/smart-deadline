@@ -18,6 +18,8 @@ import 'deadline_repository.dart';
 import '../sync/live_updates.dart';
 import '../sync/stale_banner.dart';
 import '../tasks/my_tasks_section.dart';
+import '../theme/app_theme.dart';
+import '../theme/warm_widgets.dart';
 import '../voice/voice_task_page.dart';
 import '../whats_new/whats_new.dart';
 
@@ -374,105 +376,168 @@ class _DeadlineDashboardState extends State<DeadlineDashboard>
       );
     }
 
-    return Scaffold(
-      body: switch (_tab) {
-        _DashboardTab.calendar => DeadlineCalendar(
-          snapshot: _visible,
-          loading: _loading,
-          view: _calendar,
-          banner: _banner,
-          onReload: _reload,
-          onOpen: (group, deadline) => _open(group, deadline, false),
-          onClose: widget.onClose == null ? null : _back,
+    final body = switch (_tab) {
+      _DashboardTab.calendar => DeadlineCalendar(
+        snapshot: _visible,
+        loading: _loading,
+        view: _calendar,
+        banner: _banner,
+        onReload: _reload,
+        onOpen: (group, deadline) => _open(group, deadline, false),
+        onClose: widget.onClose == null ? null : _back,
+      ),
+      _DashboardTab.history => DeadlineHistoryScreen(
+        repository: widget.repository,
+        ownerId: widget.ownerId,
+        deadlines: {
+          for (final group in _snapshot?.groups ?? <DashboardGroup>[])
+            for (final deadline in group.deadlines) deadline.id: deadline,
+        },
+        categoryLabels: _copyLabels(
+          Localizations.localeOf(context).languageCode,
         ),
-        _DashboardTab.history => DeadlineHistoryScreen(
-          repository: widget.repository,
-          ownerId: widget.ownerId,
-          deadlines: {
-            for (final group in _snapshot?.groups ?? <DashboardGroup>[])
-              for (final deadline in group.deadlines) deadline.id: deadline,
-          },
-          categoryLabels: _copyLabels(
-            Localizations.localeOf(context).languageCode,
+        onClose: widget.onClose == null ? null : _back,
+      ),
+      _DashboardTab.notifications => NotificationHistoryScreen(
+        load: widget.loadNotifications!,
+        ownerId: widget.ownerId,
+        registrar: widget.push,
+        refresh: _pushes,
+        onOpen: (id) => _openFromPush(PushOpen(id)),
+        onClose: widget.onClose == null ? null : _back,
+      ),
+      _DashboardTab.profile => widget.profile!,
+      _DashboardTab.home => _DashboardHome(
+        snapshot: _visible,
+        all: _snapshot,
+        copies: widget.canEdit ? widget.copies : null,
+        onCopiesChanged: () {
+          if (mounted) unawaited(_reload());
+        },
+        hiddenCount: widget.ownerId == null ? _snapshot?.hiddenCount ?? 0 : 0,
+        myTasks: switch (widget.voice) {
+          final voice? when widget.ownerId == null => MyTasksSection(
+            store: voice.tasks,
+            refresh: _taskChanges,
           ),
-          onClose: widget.onClose == null ? null : _back,
-        ),
-        _DashboardTab.notifications => NotificationHistoryScreen(
-          load: widget.loadNotifications!,
-          ownerId: widget.ownerId,
-          registrar: widget.push,
-          refresh: _pushes,
-          onOpen: (id) => _openFromPush(PushOpen(id)),
-          onClose: widget.onClose == null ? null : _back,
-        ),
-        _DashboardTab.profile => widget.profile!,
-        _DashboardTab.home => _DashboardHome(
-          snapshot: _visible,
-          all: _snapshot,
-          copies: widget.canEdit ? widget.copies : null,
-          onCopiesChanged: () {
-            if (mounted) unawaited(_reload());
-          },
-          hiddenCount: widget.ownerId == null ? _snapshot?.hiddenCount ?? 0 : 0,
-          myTasks: switch (widget.voice) {
-            final voice? when widget.ownerId == null => MyTasksSection(
-              store: voice.tasks,
-              refresh: _taskChanges,
+          _ => null,
+        },
+        onVoice: switch (widget.voice) {
+          final voice? when widget.ownerId == null => () => _openVoice(voice),
+          _ => null,
+        },
+        actions: [
+          if (widget.whatsNew case final source?)
+            WhatsNewButton(
+              items: _news,
+              source: source,
+              onChanged: () {
+                if (mounted) unawaited(_reload());
+              },
             ),
-            _ => null,
-          },
-          onVoice: switch (widget.voice) {
-            final voice? when widget.ownerId == null => () => _openVoice(voice),
-            _ => null,
-          },
-          actions: [
-            if (widget.whatsNew case final source?)
-              WhatsNewButton(
-                items: _news,
-                source: source,
-                onChanged: () {
-                  if (mounted) unawaited(_reload());
-                },
-              ),
-          ],
-          loading: _loading,
-          banner: _banner,
-          onReload: _reload,
-          onOpen: _open,
-          ownerLabel: widget.ownerLabel,
-          onClose: widget.onClose == null ? null : _back,
-          canEdit: widget.canEdit,
-        ),
-      },
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tabs.indexOf(_tab),
-        onDestinationSelected: (index) => _selectTab(_tabs[index]),
-        destinations: [
-          for (final tab in _tabs)
-            switch (tab) {
-              _DashboardTab.home => NavigationDestination(
-                icon: const Icon(Icons.home_outlined),
-                label: labels.dashboardHome,
-              ),
-              _DashboardTab.calendar => NavigationDestination(
-                icon: const Icon(Icons.calendar_month_outlined),
-                label: labels.calendarTitle,
-              ),
-              _DashboardTab.notifications => NavigationDestination(
-                icon: const Icon(Icons.notifications_outlined),
-                label: labels.notificationsNavLabel,
-                tooltip: labels.notificationsTitle,
-              ),
-              _DashboardTab.history => NavigationDestination(
-                icon: const Icon(Icons.history),
-                label: labels.dashboardHistory,
-              ),
-              _DashboardTab.profile => NavigationDestination(
-                icon: const Icon(Icons.person_outline),
-                label: labels.dashboardProfile,
-              ),
-            },
         ],
+        loading: _loading,
+        banner: _banner,
+        onReload: _reload,
+        onOpen: _open,
+        ownerLabel: widget.ownerLabel,
+        onClose: widget.onClose == null ? null : _back,
+        canEdit: widget.canEdit,
+      ),
+    };
+
+    final wide =
+        MediaQuery.sizeOf(context).width >= SmartDeadlineTheme.railBreakpoint;
+    final palette = DeadlineStatusPalette.of(context);
+    final selectedIndex = _tabs.indexOf(_tab);
+
+    if (wide) {
+      return Scaffold(
+        body: Row(
+          children: [
+            NavigationRail(
+              selectedIndex: selectedIndex,
+              onDestinationSelected: (index) => _selectTab(_tabs[index]),
+              labelType: NavigationRailLabelType.all,
+              destinations: [
+                for (final tab in _tabs)
+                  switch (tab) {
+                    _DashboardTab.home => NavigationRailDestination(
+                      icon: const Icon(Icons.home_outlined),
+                      selectedIcon: const Icon(Icons.home),
+                      label: Text(labels.dashboardHome),
+                    ),
+                    _DashboardTab.calendar => NavigationRailDestination(
+                      icon: const Icon(Icons.calendar_month_outlined),
+                      selectedIcon: const Icon(Icons.calendar_month),
+                      label: Text(labels.calendarTitle),
+                    ),
+                    _DashboardTab.notifications => NavigationRailDestination(
+                      icon: const Icon(Icons.notifications_outlined),
+                      selectedIcon: const Icon(Icons.notifications),
+                      label: Text(labels.notificationsNavLabel),
+                    ),
+                    _DashboardTab.history => NavigationRailDestination(
+                      icon: const Icon(Icons.history),
+                      selectedIcon: const Icon(Icons.history),
+                      label: Text(labels.dashboardHistory),
+                    ),
+                    _DashboardTab.profile => NavigationRailDestination(
+                      icon: const Icon(Icons.person_outline),
+                      selectedIcon: const Icon(Icons.person),
+                      label: Text(labels.dashboardProfile),
+                    ),
+                  },
+              ],
+            ),
+            VerticalDivider(width: 1, thickness: 1, color: palette.cardBorder),
+            Expanded(child: body),
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(
+      body: body,
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: palette.cardBorder)),
+        ),
+        child: NavigationBar(
+          selectedIndex: selectedIndex,
+          onDestinationSelected: (index) => _selectTab(_tabs[index]),
+          destinations: [
+            for (final tab in _tabs)
+              switch (tab) {
+                _DashboardTab.home => NavigationDestination(
+                  icon: const Icon(Icons.home_outlined),
+                  selectedIcon: const Icon(Icons.home),
+                  label: labels.dashboardHome,
+                ),
+                _DashboardTab.calendar => NavigationDestination(
+                  icon: const Icon(Icons.calendar_month_outlined),
+                  selectedIcon: const Icon(Icons.calendar_month),
+                  label: labels.calendarTitle,
+                ),
+                _DashboardTab.notifications => NavigationDestination(
+                  icon: const Icon(Icons.notifications_outlined),
+                  selectedIcon: const Icon(Icons.notifications),
+                  label: labels.notificationsNavLabel,
+                  tooltip: labels.notificationsTitle,
+                ),
+                _DashboardTab.history => NavigationDestination(
+                  icon: const Icon(Icons.history),
+                  selectedIcon: const Icon(Icons.history),
+                  label: labels.dashboardHistory,
+                ),
+                _DashboardTab.profile => NavigationDestination(
+                  icon: const Icon(Icons.person_outline),
+                  selectedIcon: const Icon(Icons.person),
+                  label: labels.dashboardProfile,
+                ),
+              },
+          ],
+        ),
       ),
     );
   }
@@ -523,13 +588,17 @@ class _DashboardHome extends StatelessWidget {
   Widget build(BuildContext context) {
     final labels = context.l10n;
     final data = snapshot;
+    final wide =
+        MediaQuery.sizeOf(context).width >= SmartDeadlineTheme.railBreakpoint;
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        leading: onClose == null ? null : BackButton(onPressed: onClose),
-        title: Text(labels.dashboardTitle),
-        actions: actions,
-      ),
+      appBar: wide
+          ? null
+          : AppBar(
+              automaticallyImplyLeading: false,
+              leading: onClose == null ? null : BackButton(onPressed: onClose),
+              title: Text(labels.dashboardTitle),
+              actions: actions,
+            ),
       // The update circle sits bottom left in every language, so the
       // microphone stays bottom right, in Arabic too.
       floatingActionButtonLocation: const BottomRightFabLocation(),
@@ -547,40 +616,74 @@ class _DashboardHome extends StatelessWidget {
             ? const Center(child: CircularProgressIndicator())
             : RefreshIndicator(
                 onRefresh: onReload,
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  // Room under the last card so it can scroll clear of the
-                  // microphone and the update circle.
-                  padding: EdgeInsets.fromLTRB(
-                    16,
-                    16,
-                    16,
-                    onVoice == null ? 80 : 104,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      // Room under the last card so it can scroll clear of the
+                      // microphone and the update circle.
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        wide ? 20 : 8,
+                        16,
+                        onVoice == null ? 84 : 112,
+                      ),
+                      children: [
+                        if (wide)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: Row(
+                              children: [
+                                if (onClose != null) ...[
+                                  BackButton(onPressed: onClose),
+                                  const SizedBox(width: 4),
+                                ],
+                                Expanded(
+                                  child: Semantics(
+                                    header: true,
+                                    child: Text(
+                                      labels.dashboardTitle,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge,
+                                    ),
+                                  ),
+                                ),
+                                ...actions,
+                              ],
+                            ),
+                          ),
+                        if (ownerLabel case final owner?)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              owner,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                        ?banner,
+                        if (loading)
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 12),
+                            child: LinearProgressIndicator(),
+                          ),
+                        if (data == null) ...[
+                          ?myTasks,
+                          WarmEmptyCard(
+                            icon: Icons.cloud_off_outlined,
+                            message: labels.dashboardUnavailable,
+                            action: FilledButton.tonal(
+                              onPressed: onReload,
+                              child: Text(labels.retry),
+                            ),
+                          ),
+                        ] else
+                          ..._groups(context, data),
+                      ],
+                    ),
                   ),
-                  children: [
-                    if (ownerLabel case final owner?)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          owner,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      ),
-                    ?banner,
-                    if (loading) const LinearProgressIndicator(),
-                    ?myTasks,
-                    if (data == null) ...[
-                      Text(labels.dashboardUnavailable),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: TextButton(
-                          onPressed: onReload,
-                          child: Text(labels.retry),
-                        ),
-                      ),
-                    ] else
-                      ..._groups(context, data),
-                  ],
                 ),
               ),
       ),
@@ -609,114 +712,214 @@ class _DashboardHome extends StatelessWidget {
     attention.sort(
       (a, b) => a.deadline.endDate!.compareTo(b.deadline.endDate!),
     );
+    final totalCount = counts.values.fold(0, (sum, count) => sum + count);
+    final metrics = [
+      (label: labels.dashboardTotal, count: totalCount, status: null),
+      for (final status in const [
+        DeadlineStatus.expired,
+        DeadlineStatus.urgent,
+        DeadlineStatus.upcoming,
+        DeadlineStatus.valid,
+        DeadlineStatus.unconfigured,
+      ])
+        (
+          label: deadlineStatusLabel(labels, status),
+          count: counts[status]!,
+          status: status,
+        ),
+    ];
+    final palette = DeadlineStatusPalette.of(context);
+    final summaryTone = counts[DeadlineStatus.expired]! > 0
+        ? palette.expired
+        : counts[DeadlineStatus.urgent]! > 0
+        ? palette.urgent
+        : palette.valid;
     return [
       Card(
-        margin: const EdgeInsets.only(bottom: 16),
+        margin: const EdgeInsets.only(bottom: 12),
         child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 4,
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _metric(
-                context,
-                labels.dashboardTotal,
-                counts.values.fold(0, (sum, count) => sum + count),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      labels.calendarEventCount(totalCount),
+                      style: tabularStyle(
+                        Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                  ),
+                  if (attention.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: summaryTone.background,
+                        borderRadius: BorderRadius.circular(
+                          SmartDeadlineTheme.pillRadius,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            deadlineStatusIconData(
+                              counts[DeadlineStatus.expired]! > 0
+                                  ? DeadlineStatus.expired
+                                  : DeadlineStatus.urgent,
+                            ),
+                            size: 14,
+                            color: summaryTone.foreground,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            MaterialLocalizations.of(context)
+                                .formatDecimal(attention.length),
+                            style:
+                                tabularStyle(
+                                  Theme.of(context).textTheme.labelMedium,
+                                ).copyWith(
+                                  color: summaryTone.foreground,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
               ),
-              for (final status in const [
-                DeadlineStatus.urgent,
-                DeadlineStatus.expired,
-                DeadlineStatus.valid,
-                DeadlineStatus.upcoming,
-                DeadlineStatus.unconfigured,
-              ])
-                _metric(
-                  context,
-                  deadlineStatusLabel(labels, status),
-                  counts[status]!,
-                  status: status,
-                ),
+              const SizedBox(height: 10),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = constraints.maxWidth >= 520 ? 3 : 2;
+                  const gap = 8.0;
+                  final tileWidth =
+                      (constraints.maxWidth - gap * (columns - 1)) / columns;
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    children: [
+                      for (final m in metrics)
+                        SizedBox(
+                          width: tileWidth,
+                          child: _metric(
+                            context,
+                            m.label,
+                            m.count,
+                            status: m.status,
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
             ],
           ),
         ),
       ),
       if (attention.isNotEmpty) ...[
-        Semantics(
-          header: true,
-          child: Text(
-            labels.dashboardAttention,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-        ),
+        WarmSectionHeader(title: labels.dashboardAttention, topPadding: 6),
         for (final entry in attention.take(4))
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: deadlineStatusIcon(
-              context,
-              entry.deadline.statusOn(data.today),
-            ),
-            title: Text(
-              entry.deadline.nameFor(language) ?? labels.catalogNameUnavailable,
-            ),
-            subtitle: Text(
-              entry.group.nameFor(language) ?? labels.catalogNameUnavailable,
-            ),
-            onTap: () => onOpen(entry.group, entry.deadline, false),
+          _AttentionCard(
+            group: entry.group,
+            deadline: entry.deadline,
+            today: data.today,
+            onOpen: () => onOpen(entry.group, entry.deadline, false),
+            onRenew: canEdit
+                ? () => onOpen(entry.group, entry.deadline, true)
+                : null,
           ),
-        const SizedBox(height: 12),
       ],
-      if (data.groups.isEmpty && hiddenCount == 0) Text(labels.dashboardEmpty),
+      ?myTasks,
+      if (data.groups.isEmpty && hiddenCount == 0)
+        WarmEmptyCard(
+          icon: Icons.folder_open_outlined,
+          message: labels.dashboardEmpty,
+        ),
       for (final group in data.groups)
         Card(
           margin: const EdgeInsets.only(bottom: 12),
+          clipBehavior: Clip.antiAlias,
           child: ExpansionTile(
             key: PageStorageKey(group.id),
             initiallyExpanded: data.groups.length == 1,
-            leading: Icon(catalogIcon(group.icon)),
+            leading: WarmIconBadge(icon: catalogIcon(group.icon)),
             title: Text(
               group.nameFor(language) ?? labels.catalogNameUnavailable,
+              style: Theme.of(context).textTheme.titleMedium,
             ),
-            subtitle: _categoryLine(group, language),
-            childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            subtitle: _categorySubtitle(context, group, data.today, language),
             expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (copies case final editor?)
-                _copyActions(context, editor, group, counts: copiesPerCategory),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _copyActions(
+                    context,
+                    editor,
+                    group,
+                    counts: copiesPerCategory,
+                  ),
+                ),
               if (group.deadlines.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(12),
-                  child: Text(labels.dashboardNoDocuments),
+                  child: Text(
+                    labels.dashboardNoDocuments,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
-              for (final deadline in group.deadlines)
+              for (var i = 0; i < group.deadlines.length; i++) ...[
+                if (i > 0) const Divider(height: 1),
                 _DeadlineCard(
-                  key: ValueKey(deadline.id),
-                  deadline: deadline,
+                  key: ValueKey(group.deadlines[i].id),
+                  deadline: group.deadlines[i],
                   today: data.today,
-                  onDetails: () => onOpen(group, deadline, false),
-                  onEdit: canEdit ? () => onOpen(group, deadline, true) : null,
+                  onDetails: () => onOpen(group, group.deadlines[i], false),
+                  onEdit: canEdit
+                      ? () => onOpen(group, group.deadlines[i], true)
+                      : null,
                 ),
+              ],
             ],
           ),
         ),
       if (copies case final editor? when addable.isNotEmpty)
         Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: OutlinedButton.icon(
-            key: const ValueKey('add-copy'),
-            icon: const Icon(Icons.add),
-            label: Text(labels.copyAddAnother),
-            onPressed: () => _add(context, editor, addable),
+          padding: const EdgeInsets.only(top: 4, bottom: 12),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton.icon(
+              key: const ValueKey('add-copy'),
+              icon: const Icon(Icons.add),
+              label: Text(labels.copyAddAnother),
+              onPressed: () => _add(context, editor, addable),
+            ),
           ),
         ),
       if (hiddenCount > 0)
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
           child: Row(
             children: [
-              const Icon(Icons.visibility_off_outlined, size: 18),
+              Icon(
+                Icons.visibility_off_outlined,
+                size: 18,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(labels.dashboardHiddenCategories(hiddenCount)),
+                child: Text(
+                  labels.dashboardHiddenCategories(hiddenCount),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ),
             ],
           ),
@@ -744,12 +947,69 @@ class _DashboardHome extends StatelessWidget {
     ];
   }
 
-  /// Under a renamed copy, the category it belongs to ("Vehicle").
-  Widget? _categoryLine(DashboardGroup group, String language) {
-    if (!group.customName) return null;
-    final category = group.categoryNameFor(language);
-    if (category == null || category == group.nameFor(language)) return null;
-    return Text(category);
+  /// Collapsed category metadata: custom-copy category name (when renamed),
+  /// total deadline count, and urgency/valid breakdown.
+  Widget? _categorySubtitle(
+    BuildContext context,
+    DashboardGroup group,
+    DateTime today,
+    String language,
+  ) {
+    final labels = context.l10n;
+    final material = MaterialLocalizations.of(context);
+    final category = group.customName ? group.categoryNameFor(language) : null;
+    final shownCategory =
+        category != null && category != group.nameFor(language)
+        ? category
+        : null;
+    var expired = 0;
+    var urgent = 0;
+    var upcoming = 0;
+    for (final deadline in group.deadlines) {
+      switch (deadline.statusOn(today)) {
+        case DeadlineStatus.expired:
+          expired++;
+        case DeadlineStatus.urgent:
+          urgent++;
+        case DeadlineStatus.upcoming:
+          upcoming++;
+        case DeadlineStatus.valid || DeadlineStatus.unconfigured:
+          break;
+      }
+    }
+    final parts = <String>[
+      labels.calendarEventCount(group.deadlines.length),
+      if (expired > 0)
+        '${deadlineStatusLabel(labels, DeadlineStatus.expired)} ${material.formatDecimal(expired)}',
+      if (urgent > 0)
+        '${deadlineStatusLabel(labels, DeadlineStatus.urgent)} ${material.formatDecimal(urgent)}',
+      if (expired == 0 && urgent == 0 && upcoming > 0)
+        '${deadlineStatusLabel(labels, DeadlineStatus.upcoming)} ${material.formatDecimal(upcoming)}',
+    ];
+    final palette = DeadlineStatusPalette.of(context);
+    final highlightColor = expired > 0
+        ? palette.expired.foreground
+        : urgent > 0
+        ? palette.urgent.foreground
+        : Theme.of(context).colorScheme.onSurfaceVariant;
+    final summary = Text(
+      parts.join(' · '),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: tabularStyle(Theme.of(context).textTheme.bodySmall).copyWith(
+        color: highlightColor,
+        fontWeight: expired > 0 || urgent > 0 ? FontWeight.w600 : null,
+      ),
+    );
+    if (shownCategory == null) return summary;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(shownCategory, style: Theme.of(context).textTheme.bodySmall),
+        summary,
+      ],
+    );
   }
 
   Future<void> _add(
@@ -833,14 +1093,175 @@ class _DashboardHome extends StatelessWidget {
     String label,
     int count, {
     DeadlineStatus? status,
-  }) => Chip(
-    avatar: status == null
+  }) {
+    final palette = DeadlineStatusPalette.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final tone = status == null || count == 0
         ? null
-        : deadlineStatusIcon(context, status, size: 18),
-    label: Text(
-      '$label ${MaterialLocalizations.of(context).formatDecimal(count)}',
-    ),
-  );
+        : palette.forStatus(status);
+    final bg = tone?.background ?? palette.insetSurface;
+    final fg = tone?.foreground ?? scheme.onSurface;
+    final formatted = MaterialLocalizations.of(context).formatDecimal(count);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(SmartDeadlineTheme.insetRadius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(
+                status == null
+                    ? Icons.layers_outlined
+                    : deadlineStatusIconData(status),
+                size: 16,
+                color: tone?.foreground ?? scheme.onSurfaceVariant,
+              ),
+              const Spacer(),
+              Text(
+                formatted,
+                style: tabularStyle(theme.textTheme.titleLarge).copyWith(
+                  fontSize: 20,
+                  height: 1.05,
+                  color: fg,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: label,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: tone?.foreground ?? scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                TextSpan(
+                  text: ' $formatted',
+                  style: const TextStyle(
+                    fontSize: 0.01,
+                    color: Colors.transparent,
+                  ),
+                ),
+              ],
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AttentionCard extends StatelessWidget {
+  const _AttentionCard({
+    required this.group,
+    required this.deadline,
+    required this.today,
+    required this.onOpen,
+    this.onRenew,
+  });
+
+  final DashboardGroup group;
+  final DashboardDeadline deadline;
+  final DateTime today;
+  final VoidCallback onOpen;
+  final VoidCallback? onRenew;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = context.l10n;
+    final language = Localizations.localeOf(context).languageCode;
+    final theme = Theme.of(context);
+    final status = deadline.statusOn(today);
+    final tone = DeadlineStatusPalette.of(context).forStatus(status);
+    final days = deadline.remainingDays(today);
+    final dayText = days == null
+        ? null
+        : days < 0
+        ? labels.dashboardOverdue(-days)
+        : labels.dashboardRemaining(days);
+    final groupTitle = group.nameFor(language) ?? labels.catalogNameUnavailable;
+    final endText = deadline.endDate == null
+        ? null
+        : formatDeadlineDate(context, deadline.endDate!);
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  WarmIconBadge(
+                    icon: catalogIcon(deadline.icon ?? group.icon),
+                    foreground: tone.foreground,
+                    background: tone.background,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          deadline.nameFor(language) ??
+                              labels.catalogNameUnavailable,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          endText == null
+                              ? groupTitle
+                              : '$groupTitle · \u2066$endText\u2069',
+                          style: tabularStyle(theme.textTheme.bodySmall),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  WarmStatusPill(
+                    tone: tone,
+                    icon: deadlineStatusIconData(status),
+                    label: deadlineStatusLabel(labels, status),
+                    trailing: dayText,
+                  ),
+                  if (onRenew != null)
+                    FilledButton(
+                      onPressed: onRenew,
+                      child: Text(labels.dashboardRenew),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _DeadlineCard extends StatelessWidget {
@@ -861,82 +1282,98 @@ class _DeadlineCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final labels = context.l10n;
     final language = Localizations.localeOf(context).languageCode;
+    final theme = Theme.of(context);
     final days = deadline.remainingDays(today);
     final status = deadline.statusOn(today);
-    return Card(
-      elevation: 0,
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(catalogIcon(deadline.icon)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    deadline.nameFor(language) ?? labels.catalogNameUnavailable,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+    final tone = DeadlineStatusPalette.of(context).forStatus(status);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              WarmIconBadge(
+                icon: catalogIcon(deadline.icon),
+                size: 36,
+                iconSize: 18,
+                foreground: tone.foreground,
+                background: tone.background,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  deadline.nameFor(language) ?? labels.catalogNameUnavailable,
+                  style: theme.textTheme.titleMedium,
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                deadlineStatusIcon(context, status, size: 18),
-                Text(deadlineStatusLabel(labels, status)),
-                if (days != null)
-                  Text(
-                    days < 0
-                        ? labels.dashboardOverdue(-days)
-                        : labels.dashboardRemaining(days),
-                  ),
-              ],
-            ),
-            if (deadline.startDate case final start?) ...[
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 16,
-                runSpacing: 4,
-                children: [
-                  _DateValue(
-                    label: labels.dashboardStart,
-                    value: formatDeadlineDate(context, start),
-                  ),
-                  _DateValue(
-                    label: labels.dashboardEnd,
-                    value: formatDeadlineDate(context, deadline.endDate!),
-                  ),
-                ],
               ),
             ],
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                TextButton(
-                  onPressed: onDetails,
-                  child: Text(labels.dashboardDetails),
-                ),
-                if (onEdit != null)
-                  FilledButton.tonal(
-                    onPressed: onEdit,
-                    child: Text(
-                      days == null
-                          ? labels.dashboardSetDeadline
-                          : labels.dashboardRenew,
-                    ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              WarmStatusPill(
+                tone: tone,
+                icon: deadlineStatusIconData(status),
+                label: deadlineStatusLabel(labels, status),
+              ),
+              if (days != null)
+                Text(
+                  days < 0
+                      ? labels.dashboardOverdue(-days)
+                      : labels.dashboardRemaining(days),
+                  style: tabularStyle(theme.textTheme.bodyMedium).copyWith(
+                    color:
+                        status == DeadlineStatus.urgent ||
+                            status == DeadlineStatus.expired
+                        ? tone.foreground
+                        : theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
                   ),
+                ),
+            ],
+          ),
+          if (deadline.startDate case final start?) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 20,
+              runSpacing: 6,
+              children: [
+                _DateValue(
+                  label: labels.dashboardStart,
+                  value: formatDeadlineDate(context, start),
+                ),
+                _DateValue(
+                  label: labels.dashboardEnd,
+                  value: formatDeadlineDate(context, deadline.endDate!),
+                ),
               ],
             ),
           ],
-        ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              TextButton(
+                onPressed: onDetails,
+                child: Text(labels.dashboardDetails),
+              ),
+              if (onEdit != null)
+                FilledButton.tonal(
+                  onPressed: onEdit,
+                  child: Text(
+                    days == null
+                        ? labels.dashboardSetDeadline
+                        : labels.dashboardRenew,
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -948,13 +1385,22 @@ class _DateValue extends StatelessWidget {
   final String value;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(label),
-      Text(value, textDirection: TextDirection.ltr),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: theme.textTheme.labelMedium),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          textDirection: TextDirection.ltr,
+          style: tabularStyle(theme.textTheme.bodyMedium)
+              .copyWith(fontWeight: FontWeight.w600),
+        ),
+      ],
+    );
+  }
 }
 
 /// How many copies the user has of each category.

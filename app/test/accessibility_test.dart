@@ -6,6 +6,7 @@ import 'package:smart_deadline/deadlines/deadline_dashboard.dart';
 import 'package:smart_deadline/deadlines/deadline_models.dart';
 import 'package:smart_deadline/deadlines/deadline_repository.dart';
 import 'package:smart_deadline/l10n/app_localizations.dart';
+import 'package:smart_deadline/theme/app_theme.dart';
 
 // Android accessibility guidelines on the main screens, light and dark,
 // in left-to-right and right-to-left locales.
@@ -97,10 +98,9 @@ Widget _app(String locale, Brightness brightness, Widget home) => MaterialApp(
   locale: Locale(locale),
   supportedLocales: AppLocalizations.supportedLocales,
   localizationsDelegates: AppLocalizations.localizationsDelegates,
-  theme: ThemeData(
-    colorSchemeSeed: const Color(0xff245a4b),
-    brightness: brightness,
-  ),
+  theme: brightness == Brightness.dark
+      ? SmartDeadlineTheme.dark()
+      : SmartDeadlineTheme.light(),
   home: home,
 );
 

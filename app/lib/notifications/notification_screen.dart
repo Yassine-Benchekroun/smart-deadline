@@ -6,6 +6,8 @@ import '../deadlines/deadline_labels.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
 import '../sync/live_updates.dart';
+import '../theme/app_theme.dart';
+import '../theme/warm_widgets.dart';
 import 'notification_models.dart';
 import 'notification_repository.dart';
 import 'push_registration.dart';
@@ -30,27 +32,26 @@ String notificationStateLabel(
   NotificationState.mixed => labels.notificationStateMixed,
 };
 
-Icon _stateIcon(BuildContext context, NotificationState state) {
-  // Same tones as the deadline status icons, so both screens read alike.
-  final dark = Theme.of(context).brightness == Brightness.dark;
-  final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-  final (icon, color) = switch (state) {
+Widget _stateBadge(BuildContext context, NotificationState state) {
+  final palette = DeadlineStatusPalette.of(context);
+  final (icon, tone) = switch (state) {
     NotificationState.accepted || NotificationState.delivered => (
       Icons.mark_email_read_outlined,
-      dark ? const Color(0xff80d9a8) : const Color(0xff236c45),
+      palette.valid,
     ),
-    NotificationState.failed => (
-      Icons.error_outline,
-      dark ? const Color(0xffffaaa4) : const Color(0xffba1a1a),
-    ),
-    NotificationState.cancelled => (Icons.block, muted),
-    NotificationState.uncertain || NotificationState.mixed => (
-      Icons.help_outline,
-      dark ? const Color(0xffffbe85) : const Color(0xff9e4807),
-    ),
-    _ => (Icons.schedule, muted),
+    NotificationState.failed => (Icons.error_outline, palette.urgent),
+    NotificationState.cancelled => (Icons.block, palette.unconfigured),
+    NotificationState.uncertain ||
+    NotificationState.mixed => (Icons.help_outline, palette.upcoming),
+    _ => (Icons.schedule, palette.unconfigured),
   };
-  return Icon(icon, color: color);
+  return WarmIconBadge(
+    icon: icon,
+    size: 40,
+    iconSize: 20,
+    foreground: tone.foreground,
+    background: tone.background,
+  );
 }
 
 class NotificationHistoryScreen extends StatefulWidget {
@@ -172,12 +173,14 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen>
     if (widget.registrar == null || permission == null) return null;
     final theme = Theme.of(context);
     if (permission == PushPermission.granted) {
+      final valid = DeadlineStatusPalette.of(context).valid;
       return Card(
         margin: const EdgeInsets.only(bottom: 16),
         child: ListTile(
-          leading: Icon(
-            Icons.notifications_active_outlined,
-            color: theme.colorScheme.primary,
+          leading: WarmIconBadge(
+            icon: Icons.notifications_active_outlined,
+            foreground: valid.foreground,
+            background: valid.background,
           ),
           title: Text(labels.notificationsPushOn),
         ),
@@ -233,30 +236,11 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen>
     );
   }
 
-  Widget _empty(String text, {Widget? action}) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
-      child: Column(
-        children: [
-          Icon(
-            Icons.notifications_none,
-            size: 48,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          ?action,
-        ],
-      ),
-    );
-  }
+  Widget _empty(String text, {Widget? action}) => WarmEmptyCard(
+    icon: Icons.notifications_none,
+    message: text,
+    action: action,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -268,40 +252,46 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen>
         leading: widget.onClose == null
             ? null
             : BackButton(onPressed: widget.onClose),
-        title: Text(labels.notificationsTitle),
+        title: WarmAppBarTitle(labels.notificationsTitle),
       ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
-            children: [
-              ?card,
-              if (_loading && _records.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (_failed && _records.isEmpty)
-                _empty(
-                  labels.notificationsUnavailable,
-                  action: TextButton(
-                    onPressed: _load,
-                    child: Text(labels.retry),
-                  ),
-                )
-              else if (_records.isEmpty)
-                _empty(labels.notificationsEmpty),
-              for (final record in _records) _tile(labels, record),
-              if (_more)
-                Center(
-                  child: TextButton(
-                    onPressed: _loading ? null : () => _load(append: true),
-                    child: Text(labels.notificationsLoadMore),
-                  ),
-                ),
-            ],
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                children: [
+                  ?card,
+                  if (_loading && _records.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (_failed && _records.isEmpty)
+                    _empty(
+                      labels.notificationsUnavailable,
+                      action: TextButton(
+                        onPressed: _load,
+                        child: Text(labels.retry),
+                      ),
+                    )
+                  else if (_records.isEmpty)
+                    _empty(labels.notificationsEmpty),
+                  for (final record in _records) _tile(labels, record),
+                  if (_more)
+                    Center(
+                      child: TextButton(
+                        onPressed: _loading ? null : () => _load(append: true),
+                        child: Text(labels.notificationsLoadMore),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -337,8 +327,8 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen>
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _stateIcon(context, record.state),
-              const SizedBox(width: 16),
+              _stateBadge(context, record.state),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -353,12 +343,7 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen>
                       Text(body, textDirection: direction),
                     ],
                     const SizedBox(height: 8),
-                    Text(
-                      meta,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
+                    Text(meta, style: tabularStyle(theme.textTheme.bodySmall)),
                   ],
                 ),
               ),

@@ -6,6 +6,8 @@ import '../auth/auth_repository.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
 import '../sync/live_updates.dart';
+import '../theme/app_theme.dart';
+import '../theme/warm_widgets.dart';
 import '../update/app_update.dart';
 import '../update/update_button.dart';
 
@@ -48,37 +50,33 @@ class _SmartDeadlineAppState extends State<SmartDeadlineApp> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    const seed = Color(0xff245a4b);
-
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      onGenerateTitle: (context) => context.l10n.appTitle,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      locale: _locale,
-      builder: widget.updater == null
-          ? null
-          : (context, child) =>
-                UpdateLayer(updater: widget.updater!, child: child!),
-      theme: ThemeData(colorSchemeSeed: seed),
-      darkTheme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.dark),
-      home: widget.repository == null
-          ? _StartupScreen(
-              startupFailed: widget.startupFailed,
-              onLanguageChanged: _setLanguage,
-            )
-          : AuthGate(
-              repository: widget.repository!,
-              catalogBuilder: widget.catalogBuilder,
-              dashboardBuilder: widget.dashboardBuilder,
-              liveUpdates: widget.liveUpdates,
-              adminData: widget.adminData,
-              ruleEditor: widget.ruleEditor,
-              onLanguageChanged: _setLanguage,
-            ),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    onGenerateTitle: (context) => context.l10n.appTitle,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    locale: _locale,
+    builder: widget.updater == null
+        ? null
+        : (context, child) =>
+              UpdateLayer(updater: widget.updater!, child: child!),
+    theme: SmartDeadlineTheme.light(),
+    darkTheme: SmartDeadlineTheme.dark(),
+    home: widget.repository == null
+        ? _StartupScreen(
+            startupFailed: widget.startupFailed,
+            onLanguageChanged: _setLanguage,
+          )
+        : AuthGate(
+            repository: widget.repository!,
+            catalogBuilder: widget.catalogBuilder,
+            dashboardBuilder: widget.dashboardBuilder,
+            liveUpdates: widget.liveUpdates,
+            adminData: widget.adminData,
+            ruleEditor: widget.ruleEditor,
+            onLanguageChanged: _setLanguage,
+          ),
+  );
 }
 
 class _StartupScreen extends StatelessWidget {
@@ -101,23 +99,46 @@ class _StartupScreen extends StatelessWidget {
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    text.appTitle,
-                    style: theme.textTheme.headlineMedium,
-                    textAlign: TextAlign.center,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      WarmIconBadge(
+                        icon: startupFailed
+                            ? Icons.cloud_off_outlined
+                            : Icons.event_available_outlined,
+                        size: 56,
+                        iconSize: 28,
+                        foreground: theme.colorScheme.primary,
+                        background: theme.colorScheme.primaryContainer,
+                      ),
+                      const SizedBox(height: 16),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          text.appTitle,
+                          style: theme.textTheme.headlineSmall,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        startupFailed
+                            ? text.startupFailed
+                            : text.backendRequired,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  startupFailed ? text.startupFailed : text.backendRequired,
-                  textAlign: TextAlign.center,
-                ),
-              ],
+              ),
             ),
           ),
         ),

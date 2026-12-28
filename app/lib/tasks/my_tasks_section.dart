@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../l10n/l10n.dart';
+import '../theme/app_theme.dart';
+import '../theme/warm_widgets.dart';
 import '../voice/voice_task_page.dart' show taskPriorityLabel;
 import 'task_models.dart';
 import 'task_repository.dart';
@@ -82,22 +84,58 @@ class _MyTasksSectionState extends State<MyTasksSection> {
     final tasks = _tasks;
     final open = tasks?.where((task) => !task.done).toList() ?? const [];
     final done = tasks?.where((task) => task.done).toList() ?? const [];
+    final theme = Theme.of(context);
+    final palette = DeadlineStatusPalette.of(context);
     return Card(
       key: const ValueKey('my-tasks'),
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 14),
+      clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  labels.tasksTitle,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Row(
+                children: [
+                  WarmIconBadge(
+                    icon: Icons.task_alt_outlined,
+                    size: 36,
+                    iconSize: 18,
+                    foreground: theme.colorScheme.primary,
+                    background: theme.colorScheme.primaryContainer,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        labels.tasksTitle,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                  ),
+                  if (open.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: palette.insetSurface,
+                        borderRadius: BorderRadius.circular(
+                          SmartDeadlineTheme.pillRadius,
+                        ),
+                        border: Border.all(color: palette.cardBorder),
+                      ),
+                      child: Text(
+                        MaterialLocalizations.of(context)
+                            .formatDecimal(open.length),
+                        style: tabularStyle(theme.textTheme.labelMedium),
+                      ),
+                    ),
+                ],
               ),
             ),
             if (tasks == null && !_failed)
@@ -116,7 +154,12 @@ class _MyTasksSectionState extends State<MyTasksSection> {
             else if (open.isEmpty && done.isEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: Text(labels.tasksEmpty),
+                child: Text(
+                  labels.tasksEmpty,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ),
             for (final task in open) _tile(context, task),
             if (done.isNotEmpty)

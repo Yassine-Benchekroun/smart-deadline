@@ -7,6 +7,8 @@ import '../l10n/app_localizations.dart';
 import '../l10n/l10n.dart';
 import '../notifications/notification_screen.dart';
 import '../sync/live_updates.dart';
+import '../theme/app_theme.dart';
+import '../theme/warm_widgets.dart';
 import 'admin_data.dart';
 
 enum AdminSection { overview, accounts, categories, activity }
@@ -53,50 +55,107 @@ class _AdminShellState extends State<AdminShell> {
   @override
   Widget build(BuildContext context) {
     final labels = context.l10n;
+    final palette = DeadlineStatusPalette.of(context);
+    final selectedIndex = _sections.indexOf(_section);
+    final wide =
+        MediaQuery.sizeOf(context).width >= SmartDeadlineTheme.railBreakpoint;
+    final body = switch (_section) {
+      AdminSection.overview => AdminOverviewScreen(
+        data: widget.data,
+        ruleEditor: widget.ruleEditor,
+        onOpen: _select,
+      ),
+      AdminSection.accounts => widget.accounts,
+      AdminSection.categories => widget.catalog!(
+        () => _select(AdminSection.overview),
+      ),
+      AdminSection.activity => AdminActivityScreen(data: widget.data),
+    };
     return PopScope(
       canPop: _section == AdminSection.overview,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _select(AdminSection.overview);
       },
-      child: Scaffold(
-        body: switch (_section) {
-          AdminSection.overview => AdminOverviewScreen(
-            data: widget.data,
-            ruleEditor: widget.ruleEditor,
-            onOpen: _select,
-          ),
-          AdminSection.accounts => widget.accounts,
-          AdminSection.categories => widget.catalog!(
-            () => _select(AdminSection.overview),
-          ),
-          AdminSection.activity => AdminActivityScreen(data: widget.data),
-        },
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _sections.indexOf(_section),
-          onDestinationSelected: (index) => _select(_sections[index]),
-          destinations: [
-            for (final section in _sections)
-              switch (section) {
-                AdminSection.overview => NavigationDestination(
-                  icon: const Icon(Icons.dashboard_outlined),
-                  label: labels.adminOverview,
+      child: wide
+          ? Scaffold(
+              body: Row(
+                children: [
+                  NavigationRail(
+                    selectedIndex: selectedIndex,
+                    onDestinationSelected: (index) => _select(_sections[index]),
+                    labelType: NavigationRailLabelType.all,
+                    destinations: [
+                      for (final section in _sections)
+                        switch (section) {
+                          AdminSection.overview => NavigationRailDestination(
+                            icon: const Icon(Icons.dashboard_outlined),
+                            selectedIcon: const Icon(Icons.dashboard),
+                            label: Text(labels.adminOverview),
+                          ),
+                          AdminSection.accounts => NavigationRailDestination(
+                            icon: const Icon(Icons.people_outline),
+                            selectedIcon: const Icon(Icons.people),
+                            label: Text(labels.adminAccounts),
+                          ),
+                          AdminSection.categories => NavigationRailDestination(
+                            icon: const Icon(Icons.category_outlined),
+                            selectedIcon: const Icon(Icons.category),
+                            label: Text(labels.adminCategories),
+                          ),
+                          AdminSection.activity => NavigationRailDestination(
+                            icon: const Icon(Icons.fact_check_outlined),
+                            selectedIcon: const Icon(Icons.fact_check),
+                            label: Text(labels.adminActivity),
+                          ),
+                        },
+                    ],
+                  ),
+                  VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    color: palette.cardBorder,
+                  ),
+                  Expanded(child: body),
+                ],
+              ),
+            )
+          : Scaffold(
+              body: body,
+              bottomNavigationBar: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: palette.cardBorder)),
                 ),
-                AdminSection.accounts => NavigationDestination(
-                  icon: const Icon(Icons.people_outline),
-                  label: labels.adminAccounts,
+                child: NavigationBar(
+                  selectedIndex: selectedIndex,
+                  onDestinationSelected: (index) => _select(_sections[index]),
+                  destinations: [
+                    for (final section in _sections)
+                      switch (section) {
+                        AdminSection.overview => NavigationDestination(
+                          icon: const Icon(Icons.dashboard_outlined),
+                          selectedIcon: const Icon(Icons.dashboard),
+                          label: labels.adminOverview,
+                        ),
+                        AdminSection.accounts => NavigationDestination(
+                          icon: const Icon(Icons.people_outline),
+                          selectedIcon: const Icon(Icons.people),
+                          label: labels.adminAccounts,
+                        ),
+                        AdminSection.categories => NavigationDestination(
+                          icon: const Icon(Icons.category_outlined),
+                          selectedIcon: const Icon(Icons.category),
+                          label: labels.adminCategories,
+                        ),
+                        AdminSection.activity => NavigationDestination(
+                          icon: const Icon(Icons.fact_check_outlined),
+                          selectedIcon: const Icon(Icons.fact_check),
+                          label: labels.adminActivity,
+                        ),
+                      },
+                  ],
                 ),
-                AdminSection.categories => NavigationDestination(
-                  icon: const Icon(Icons.category_outlined),
-                  label: labels.adminCategories,
-                ),
-                AdminSection.activity => NavigationDestination(
-                  icon: const Icon(Icons.fact_check_outlined),
-                  label: labels.adminActivity,
-                ),
-              },
-          ],
-        ),
-      ),
+              ),
+            ),
     );
   }
 }
@@ -293,7 +352,15 @@ class _MetricGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     margin: const EdgeInsets.only(bottom: 12),
-    child: Column(children: children),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) const Divider(indent: 68),
+          children[i],
+        ],
+      ],
+    ),
   );
 }
 
@@ -315,14 +382,23 @@ class _Metric extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = alert ? theme.colorScheme.error : null;
+    final urgent = DeadlineStatusPalette.of(context).urgent;
     return MergeSemantics(
       child: ListTile(
-        leading: Icon(icon, color: color),
+        leading: WarmIconBadge(
+          icon: icon,
+          size: 38,
+          iconSize: 19,
+          foreground: alert ? urgent.foreground : null,
+          background: alert ? urgent.background : null,
+        ),
         title: Text(label),
         trailing: Text(
           value,
-          style: theme.textTheme.titleMedium?.copyWith(color: color),
+          style: tabularStyle(theme.textTheme.titleMedium).copyWith(
+            color: alert ? urgent.foreground : theme.colorScheme.onSurface,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         onTap: onTap,
       ),

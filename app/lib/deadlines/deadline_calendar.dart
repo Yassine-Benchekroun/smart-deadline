@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
 import '../l10n/l10n.dart';
+import '../theme/app_theme.dart';
+import '../theme/warm_widgets.dart';
 import 'calendar_dates.dart';
 import 'deadline_labels.dart';
 import 'deadline_models.dart';
@@ -105,34 +107,70 @@ class _DeadlineCalendarState extends State<DeadlineCalendar> {
   Widget build(BuildContext context) {
     final labels = context.l10n;
     final snapshot = widget.snapshot;
+    final wide =
+        MediaQuery.sizeOf(context).width >= SmartDeadlineTheme.railBreakpoint;
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        leading: widget.onClose == null
-            ? null
-            : BackButton(onPressed: widget.onClose),
-        title: Text(labels.calendarTitle),
-      ),
+      appBar: wide
+          ? null
+          : AppBar(
+              automaticallyImplyLeading: false,
+              leading: widget.onClose == null
+                  ? null
+                  : BackButton(onPressed: widget.onClose),
+              title: Text(labels.calendarTitle),
+            ),
       body: SafeArea(
         child: snapshot == null && widget.loading
             ? const Center(child: CircularProgressIndicator())
             : RefreshIndicator(
                 onRefresh: widget.onReload,
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(12),
-                  children: [
-                    ?widget.banner,
-                    ...snapshot == null
-                        ? [
-                            Text(labels.dashboardUnavailable),
-                            TextButton(
-                              onPressed: widget.onReload,
-                              child: Text(labels.retry),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 840),
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: EdgeInsets.fromLTRB(12, wide ? 20 : 10, 12, 28),
+                      children: [
+                        if (wide)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: Row(
+                              children: [
+                                if (widget.onClose != null) ...[
+                                  BackButton(onPressed: widget.onClose),
+                                  const SizedBox(width: 4),
+                                ],
+                                Expanded(
+                                  child: Semantics(
+                                    header: true,
+                                    child: Text(
+                                      labels.calendarTitle,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ]
-                        : _calendar(snapshot),
-                  ],
+                          ),
+                        ?widget.banner,
+                        ...snapshot == null
+                            ? [
+                                WarmEmptyCard(
+                                  icon: Icons.cloud_off_outlined,
+                                  message: labels.dashboardUnavailable,
+                                  action: FilledButton.tonal(
+                                    onPressed: widget.onReload,
+                                    child: Text(labels.retry),
+                                  ),
+                                ),
+                              ]
+                            : _calendar(snapshot),
+                      ],
+                    ),
+                  ),
                 ),
               ),
       ),
@@ -183,86 +221,119 @@ class _DeadlineCalendarState extends State<DeadlineCalendar> {
       CalendarPeriod.year => _material.formatYear(date),
     };
     return [
-      Wrap(
-        spacing: 6,
-        children: [
-          for (final value in CalendarPeriod.values)
-            ChoiceChip(
-              label: Text(_periodLabel(value)),
-              selected: period == value,
-              onSelected: (_) => setState(() => _view.period = value),
+      Card(
+        margin: const EdgeInsets.only(bottom: 12),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+          child: Column(
+            children: [
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final value in CalendarPeriod.values)
+                    ChoiceChip(
+                      label: Text(_periodLabel(value)),
+                      selected: period == value,
+                      onSelected: (_) => setState(() => _view.period = value),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: labels.calendarPrevious,
+                    onPressed: previous == null
+                        ? null
+                        : () => _select(previous, period),
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  Expanded(
+                    child: Text(
+                      heading,
+                      textAlign: TextAlign.center,
+                      style: tabularStyle(
+                        Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: labels.calendarNext,
+                    onPressed: next == null
+                        ? null
+                        : () => _select(next, period),
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                ],
+              ),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: () => setState(() => _view.date = null),
+                    child: Text(labels.calendarToday),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _jump(date),
+                    icon: const Icon(Icons.calendar_month_outlined),
+                    label: Text(labels.calendarJump),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      Card(
+        margin: const EdgeInsets.only(bottom: 12),
+        clipBehavior: Clip.antiAlias,
+        child: ExpansionTile(
+          leading: const WarmIconBadge(
+            icon: Icons.tune_outlined,
+            size: 36,
+            iconSize: 18,
+          ),
+          title: Text(
+            labels.calendarFilters,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          initiallyExpanded:
+              category.isNotEmpty ||
+              type.isNotEmpty ||
+              _view.status != CalendarStatus.all,
+          children: [
+            _dropdown(
+              labels.calendarCategory,
+              category,
+              {
+                '': labels.calendarAll,
+                for (final group in snapshot.groups)
+                  group.id: _groupName(group),
+              },
+              (value) => setState(() {
+                _view.category = value;
+                _view.type = '';
+              }),
             ),
-        ],
-      ),
-      Row(
-        children: [
-          IconButton(
-            tooltip: labels.calendarPrevious,
-            onPressed: previous == null
-                ? null
-                : () => _select(previous, period),
-            icon: const Icon(Icons.chevron_left),
-          ),
-          Expanded(
-            child: Text(
-              heading,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-          IconButton(
-            tooltip: labels.calendarNext,
-            onPressed: next == null ? null : () => _select(next, period),
-            icon: const Icon(Icons.chevron_right),
-          ),
-        ],
-      ),
-      Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 8,
-        children: [
-          TextButton(
-            onPressed: () => setState(() => _view.date = null),
-            child: Text(labels.calendarToday),
-          ),
-          TextButton.icon(
-            onPressed: () => _jump(date),
-            icon: const Icon(Icons.calendar_month_outlined),
-            label: Text(labels.calendarJump),
-          ),
-        ],
-      ),
-      ExpansionTile(
-        title: Text(labels.calendarFilters),
-        initiallyExpanded:
-            category.isNotEmpty ||
-            type.isNotEmpty ||
-            _view.status != CalendarStatus.all,
-        children: [
-          _dropdown(
-            labels.calendarCategory,
-            category,
-            {
+            _dropdown(labels.calendarType, type, {
               '': labels.calendarAll,
-              for (final group in snapshot.groups) group.id: _groupName(group),
-            },
-            (value) => setState(() {
-              _view.category = value;
-              _view.type = '';
-            }),
-          ),
-          _dropdown(labels.calendarType, type, {
-            '': labels.calendarAll,
-            ...types,
-          }, (value) => setState(() => _view.type = value)),
-          _dropdown(labels.calendarStatus, _view.status, {
-            for (final value in CalendarStatus.values)
-              value: _filterLabel(value),
-          }, (value) => setState(() => _view.status = value)),
-        ],
+              ...types,
+            }, (value) => setState(() => _view.type = value)),
+            _dropdown(labels.calendarStatus, _view.status, {
+              for (final value in CalendarStatus.values)
+                value: _filterLabel(value),
+            }, (value) => setState(() => _view.status = value)),
+          ],
+        ),
       ),
-      if (widget.loading) const LinearProgressIndicator(),
-      const SizedBox(height: 8),
+      if (widget.loading)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: LinearProgressIndicator(),
+        ),
       ...switch (period) {
         CalendarPeriod.day => _agenda(events[calendarDay(date)] ?? []),
         CalendarPeriod.year => [_year(date, events)],
@@ -316,123 +387,206 @@ class _DeadlineCalendarState extends State<DeadlineCalendar> {
   ) {
     final days = calendarGrid(date, period, firstWeekday);
     final weekday = DateFormat.EEEE(_language);
+    final palette = DeadlineStatusPalette.of(context);
+    final theme = Theme.of(context);
     bool visible(DateTime day) =>
         inCalendar(day) &&
         (period == CalendarPeriod.week || day.month == date.month);
     return [
-      Row(
-        children: [
-          for (var column = 0; column < 7; column++)
-            Expanded(
-              child: Semantics(
-                label: weekday.format(days[column]),
-                excludeSemantics: true,
-                child: Text(
-                  _material.narrowWeekdays[(firstWeekday + column) % 7],
-                  textAlign: TextAlign.center,
-                ),
+      Card(
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(
+                color: palette.insetSurface,
+                border: Border(bottom: BorderSide(color: palette.cardBorder)),
+              ),
+              child: Row(
+                children: [
+                  for (var column = 0; column < 7; column++)
+                    Expanded(
+                      child: Semantics(
+                        label: weekday.format(days[column]),
+                        excludeSemantics: true,
+                        child: Text(
+                          _material.narrowWeekdays[(firstWeekday + column) % 7],
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.labelMedium,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
-        ],
-      ),
-      for (var row = 0; row < days.length; row += 7)
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final day in days.skip(row).take(7))
-              Expanded(
-                child: visible(day)
-                    ? _dayCell(day, today, events[day] ?? [])
-                    : const SizedBox(),
+            for (var row = 0; row < days.length; row += 7)
+              Container(
+                decoration: row == 0
+                    ? null
+                    : BoxDecoration(
+                        border: Border(
+                          top: BorderSide(color: palette.cardBorder),
+                        ),
+                      ),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var col = 0; col < 7; col++)
+                        Expanded(
+                          child: Container(
+                            decoration: col == 0
+                                ? null
+                                : BoxDecoration(
+                                    border: BorderDirectional(
+                                      start: BorderSide(
+                                        color: palette.cardBorder,
+                                      ),
+                                    ),
+                                  ),
+                            child: visible(days[row + col])
+                                ? _dayCell(
+                                    days[row + col],
+                                    today,
+                                    events[days[row + col]] ?? [],
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
           ],
         ),
+      ),
       if (!days.any((day) => visible(day) && events.containsKey(day)))
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Text(context.l10n.calendarEmpty),
+          padding: const EdgeInsets.only(top: 12),
+          child: WarmEmptyCard(
+            icon: Icons.event_available_outlined,
+            message: context.l10n.calendarEmpty,
+          ),
         ),
     ];
   }
 
   Widget _dayCell(DateTime day, DateTime today, List<_Event> events) {
     final theme = Theme.of(context);
-    final compact = TextButton.styleFrom(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      minimumSize: const Size(0, 32),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    final palette = DeadlineStatusPalette.of(context);
+    final isToday = day == today;
+    final dayButtonStyle = TextButton.styleFrom(
+      padding: EdgeInsets.zero,
+      minimumSize: const Size(0, 48),
+      tapTargetSize: MaterialTapTargetSize.padded,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
     );
     final extra = events.length - 2;
     return Container(
       key: ValueKey(day),
-      margin: const EdgeInsets.all(1),
       constraints: BoxConstraints(
-        minHeight: MediaQuery.textScalerOf(context).scale(96),
+        minHeight: MediaQuery.textScalerOf(context).scale(84),
       ),
-      decoration: BoxDecoration(
-        color: day == today
-            ? theme.colorScheme.secondaryContainer
-            : theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(6),
-      ),
+      color: isToday
+          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.45)
+          : Colors.transparent,
+      padding: const EdgeInsets.fromLTRB(2, 0, 2, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           TextButton(
-            style: compact,
+            style: dayButtonStyle,
             onPressed: () => _select(day, CalendarPeriod.day),
             child: Semantics(
               label: _material.formatFullDate(day),
               excludeSemantics: true,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(_material.formatDecimal(day.day)),
-              ),
-            ),
-          ),
-          for (final event in events.take(2))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Material(
-                color: theme.colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(4),
-                child: InkWell(
-                  onTap: () => widget.onOpen(event.group, event.deadline),
-                  child: Semantics(
-                    button: true,
-                    label:
-                        '${_title(event)}, '
-                        '${deadlineStatusLabel(context.l10n, event.status)}',
-                    excludeSemantics: true,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 2,
-                        vertical: 5,
-                      ),
-                      child: Row(
-                        children: [
-                          deadlineStatusIcon(context, event.status, size: 12),
-                          const SizedBox(width: 2),
-                          Expanded(
-                            child: Text(
-                              _title(event),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: theme.colorScheme.onPrimaryContainer,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+              child: Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: isToday
+                    ? BoxDecoration(
+                        color: theme.colorScheme.primary,
+                        shape: BoxShape.circle,
+                      )
+                    : null,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    _material.formatDecimal(day.day),
+                    style: tabularStyle(theme.textTheme.labelMedium).copyWith(
+                      color: isToday
+                          ? theme.colorScheme.onPrimary
+                          : theme.colorScheme.onSurface,
+                      fontWeight: isToday ? FontWeight.w700 : FontWeight.w600,
                     ),
                   ),
                 ),
               ),
             ),
+          ),
+          for (final event in events.take(2))
+            Builder(
+              builder: (context) {
+                final tone = palette.forStatus(event.status);
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Material(
+                    color: tone.background,
+                    borderRadius: BorderRadius.circular(6),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: () => widget.onOpen(event.group, event.deadline),
+                      child: Semantics(
+                        button: true,
+                        label:
+                            '${_title(event)}, '
+                            '${deadlineStatusLabel(context.l10n, event.status)}',
+                        excludeSemantics: true,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 3,
+                            vertical: 4,
+                          ),
+                          child: Row(
+                            children: [
+                              deadlineStatusIcon(
+                                context,
+                                event.status,
+                                size: 12,
+                              ),
+                              const SizedBox(width: 2),
+                              Expanded(
+                                child: Text(
+                                  _title(event),
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: tone.foreground,
+                                    fontSize: 10.5,
+                                    height: 1.2,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
           if (extra > 0)
             TextButton(
-              style: compact,
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
               onPressed: () => _select(day, CalendarPeriod.day),
               child: Semantics(
                 label: context.l10n.calendarMore(extra),
@@ -449,19 +603,38 @@ class _DeadlineCalendarState extends State<DeadlineCalendar> {
   }
 
   List<Widget> _agenda(List<_Event> events) => [
-    if (events.isEmpty) Text(context.l10n.calendarEmpty),
+    if (events.isEmpty)
+      WarmEmptyCard(
+        icon: Icons.event_available_outlined,
+        message: context.l10n.calendarEmpty,
+      ),
     for (final event in events)
-      Card(
-        child: ListTile(
-          leading: deadlineStatusIcon(context, event.status),
-          title: Text(_title(event)),
-          subtitle: Text(
-            '${_groupName(event.group)} · '
-            '${deadlineStatusLabel(context.l10n, event.status)}',
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => widget.onOpen(event.group, event.deadline),
-        ),
+      Builder(
+        builder: (context) {
+          final tone = DeadlineStatusPalette.of(context)
+              .forStatus(event.status);
+          return Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              leading: WarmIconBadge(
+                icon: deadlineStatusIconData(event.status),
+                foreground: tone.foreground,
+                background: tone.background,
+              ),
+              title: Text(
+                _title(event),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              subtitle: Text(
+                '${_groupName(event.group)} · '
+                '${deadlineStatusLabel(context.l10n, event.status)}',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => widget.onOpen(event.group, event.deadline),
+            ),
+          );
+        },
       ),
   ];
 

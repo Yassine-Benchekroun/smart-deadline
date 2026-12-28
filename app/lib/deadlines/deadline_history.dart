@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import '../sync/live_updates.dart';
+import '../theme/app_theme.dart';
+import '../theme/warm_widgets.dart';
 import 'deadline_labels.dart';
 import 'deadline_models.dart';
 import 'deadline_repository.dart';
@@ -95,28 +97,34 @@ class _DeadlineHistoryScreenState extends State<DeadlineHistoryScreen>
         leading: widget.onClose == null
             ? null
             : BackButton(onPressed: widget.onClose),
-        title: Text(DeadlineDetailLabel.history.of(context)),
+        title: WarmAppBarTitle(DeadlineDetailLabel.history.of(context)),
       ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,
-          child: ListView.builder(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
-            itemCount: _records.length + 1,
-            itemBuilder: (context, index) {
-              if (index == _records.length) return _footer(context);
-              final record = _records[index];
-              return _HistoryCard(
-                key: ValueKey(record.id),
-                record: record,
-                title: [
-                  widget.deadlines[record.deadlineId]?.nameFor(language) ??
-                      DeadlineDetailLabel.savedDeadline.of(context),
-                  ?widget.categoryLabels[record.deadlineId],
-                ].join(' · '),
-              );
-            },
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: ListView.builder(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                itemCount: _records.length + 1,
+                itemBuilder: (context, index) {
+                  if (index == _records.length) return _footer(context);
+                  final record = _records[index];
+                  return _HistoryCard(
+                    key: ValueKey(record.id),
+                    record: record,
+                    title: [
+                      widget.deadlines[record.deadlineId]?.nameFor(language) ??
+                          DeadlineDetailLabel.savedDeadline.of(context),
+                      ?widget.categoryLabels[record.deadlineId],
+                    ].join(' · '),
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ),
@@ -131,27 +139,27 @@ class _DeadlineHistoryScreenState extends State<DeadlineHistoryScreen>
       );
     }
     if (_failed) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            liveRegion: true,
-            child: Text(DeadlineDetailLabel.historyUnavailable.of(context)),
-          ),
-          TextButton(
-            onPressed: () => _load(append: _records.isNotEmpty),
-            child: Text(context.l10n.retry),
-          ),
-        ],
+      return WarmEmptyCard(
+        icon: Icons.cloud_off_outlined,
+        message: DeadlineDetailLabel.historyUnavailable.of(context),
+        action: TextButton(
+          onPressed: () => _load(append: _records.isNotEmpty),
+          child: Text(context.l10n.retry),
+        ),
       );
     }
     if (_records.isEmpty) {
-      return Text(DeadlineDetailLabel.historyEmpty.of(context));
+      return WarmEmptyCard(
+        icon: Icons.history,
+        message: DeadlineDetailLabel.historyEmpty.of(context),
+      );
     }
     if (_more) {
-      return TextButton(
-        onPressed: () => _load(append: true),
-        child: Text(DeadlineDetailLabel.loadMore.of(context)),
+      return Center(
+        child: TextButton(
+          onPressed: () => _load(append: true),
+          child: Text(DeadlineDetailLabel.loadMore.of(context)),
+        ),
       );
     }
     return const SizedBox.shrink();
@@ -180,6 +188,7 @@ class _HistoryCard extends StatelessWidget {
     final oldRevision = material.formatDecimal(record.oldRevision);
     final newRevision = material.formatDecimal(record.newRevision);
 
+    final theme = Theme.of(context);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -187,43 +196,71 @@ class _HistoryCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: Theme.of(context).textTheme.titleMedium,
+            Row(
+              children: [
+                WarmIconBadge(
+                  icon: Icons.history,
+                  size: 38,
+                  iconSize: 19,
+                  foreground: theme.colorScheme.primary,
+                  background: theme.colorScheme.primaryContainer,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(title, style: theme.textTheme.titleMedium),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            WarmInsetPanel(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _pair(
+                    context,
+                    DeadlineDetailLabel.previousDates,
+                    record.oldStartDate,
+                    record.oldEndDate,
+                  ),
+                  const Divider(height: 16),
+                  _pair(
+                    context,
+                    DeadlineDetailLabel.newDates,
+                    record.newStartDate,
+                    record.newEndDate,
+                    bottomPadding: 0,
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 12),
-            _pair(
-              context,
-              DeadlineDetailLabel.previousDates,
-              record.oldStartDate,
-              record.oldEndDate,
+            Wrap(
+              spacing: 18,
+              runSpacing: 4,
+              children: [
+                _value(
+                  context,
+                  DeadlineDetailLabel.revision,
+                  '\u2066$oldRevision → $newRevision\u2069',
+                ),
+                _value(context, DeadlineDetailLabel.renewedBy, actorLabel),
+                _value(
+                  context,
+                  DeadlineDetailLabel.recordedAtUtc,
+                  '\u2066${formatDeadlineDate(context, acceptedAt)} · $recordedTime\u2069',
+                ),
+                if (record.amountMad case final amount?)
+                  _value(
+                    context,
+                    DeadlineDetailLabel.amount,
+                    formatDeadlineAmount(context, amount),
+                  ),
+              ],
             ),
-            _pair(
-              context,
-              DeadlineDetailLabel.newDates,
-              record.newStartDate,
-              record.newEndDate,
-            ),
-            _value(
-              context,
-              DeadlineDetailLabel.revision,
-              '\u2066$oldRevision → $newRevision\u2069',
-            ),
-            _value(context, DeadlineDetailLabel.renewedBy, actorLabel),
-            _value(
-              context,
-              DeadlineDetailLabel.recordedAtUtc,
-              '\u2066${formatDeadlineDate(context, acceptedAt)} · $recordedTime\u2069',
-            ),
-            if (record.amountMad case final amount?)
-              _value(
-                context,
-                DeadlineDetailLabel.amount,
-                formatDeadlineAmount(context, amount),
-              ),
             if (record.notes case final notes? when notes.isNotEmpty)
               _value(context, DeadlineDetailLabel.notes, notes),
           ],
@@ -236,24 +273,31 @@ class _HistoryCard extends StatelessWidget {
     BuildContext context,
     DeadlineDetailLabel label,
     DateTime start,
-    DateTime end,
-  ) => _value(
+    DateTime end, {
+    double bottomPadding = 4,
+  }) => _value(
     context,
     label,
     '\u2066${formatDeadlineDate(context, start)} – ${formatDeadlineDate(context, end)}\u2069',
+    bottomPadding: bottomPadding,
   );
 
   Widget _value(
     BuildContext context,
     DeadlineDetailLabel label,
-    String value,
-  ) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
+    String value, {
+    double bottomPadding = 8,
+  }) => Padding(
+    padding: EdgeInsets.only(bottom: bottomPadding),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label.of(context), style: Theme.of(context).textTheme.labelMedium),
-        Text(value),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: tabularStyle(Theme.of(context).textTheme.bodyMedium),
+        ),
       ],
     ),
   );
